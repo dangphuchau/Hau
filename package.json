@@ -1,0 +1,10 @@
+{
+  "name": "tinh-nhanh-he-thong-tuoi",
+  "version": "1.0.0",
+  "description": "Mô hình thủy lực tính nhanh hệ thống tưới tự động: bơm, ống 4/16/20 mm, béc, hẹn giờ.",
+  "main": "model.js",
+  "scripts": {
+    "test": "node --test test/model.test.js"
+  },
+  "license": "MIT"
+}
