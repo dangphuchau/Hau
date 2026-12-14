@@ -1,19 +1,21 @@
-# Tính nhanh hệ thống tưới tự động
+# Thiết kế hệ thống tưới tự động
 
-Máy tính thủy lực chạy trong trình duyệt cho hệ thống tưới gia đình: ban công, trong nhà, sân thượng, sân vườn.
-Nhập nguồn nước (bơm, nước máy, bồn trên cao), ống 4/16/20 mm hoặc PVC, loại béc, giờ hẹn. Trang tính ra:
+Ứng dụng chạy trong trình duyệt để thiết kế, tính toán và mô phỏng hệ thống tưới gia đình: ban công, trong nhà, sân thượng, sân vườn.
+Gồm sáu thẻ:
 
-- lưu lượng và áp suất **từng béc**, béc nào thiếu áp, quá áp, không ra nước;
-- **điểm làm việc của bơm** (giao điểm đường đặc tính bơm và hệ thống), bơm có đẩy nổi lên lầu không;
-- cột áp và lưu lượng **cần có** để mọi béc đạt áp thiết kế, và bơm nào trong danh mục đáp ứng;
-- cột áp được tiêu vào đâu: nâng cao, ma sát ống chính, lọc/van, ống nhánh, dây 4 mm, áp còn lại;
-- số béc tối đa trên một nhánh để lưu lượng không chênh quá 10%;
-- **thời gian mỗi lần tưới** theo nhu cầu cây, làm tròn theo bước của đồng hồ hẹn giờ (timer cơ 15 phút, timer điện tử, bộ điều khiển van điện từ nhiều khu, timer chu kỳ giây cho phun sương);
-- nước, điện và tiền mỗi tháng; danh sách vật tư cần mua.
+| Thẻ | Làm gì |
+| --- | --- |
+| **Tính nhanh** | Nhập nguồn nước, ống chính, các nhánh béc, khu và giờ hẹn. Ra áp và lưu lượng từng béc, điểm làm việc của bơm, cột áp cần có, thời gian tưới, nước, điện, vật tư. |
+| **Mặt bằng** | Trình vẽ kiểu CAD: tường, phòng, vùng tưới, ống (bám sát mép tường, thẳng góc, tự thêm ống đứng khi nối khác cao độ), béc (đặt lẻ hoặc rải dọc ống), thiết bị (nguồn nước máy / bồn mái với cột nước tự nhập / bể / giếng, bơm, lọc, van điện từ theo khu, van giảm áp, đồng hồ áp, bình tích áp, cảm biến mưa, bộ hẹn giờ), đo kích thước, ghi chú. Mỗi điểm có cao độ z. Bộ giải thủy lực mạng ống chạy ngay khi vẽ: màu béc theo áp, vùng phun theo bán kính và góc phun thực tế, co / tê / bịt / nối giảm / khởi thủy 4 ly / nút cắm nhanh 6 mm tự nhận ở từng điểm nối và đổi được bằng một cú bấm. Bóc vật tư có giá tham khảo. |
+| **Sơ đồ nguyên lý** | Nguồn → bơm → lọc, van → ống góp → van từng khu → nhánh → khởi thủy, dây nối → béc → bịt cuối; dây điều khiển từ bộ hẹn giờ tới rơ-le bơm, van, cảm biến. Lấy từ mặt bằng hoặc từ thẻ tính nhanh. |
+| **Mô phỏng 3D** | Dựng mặt bằng thành 3D (three.js tải từ cdnjs khi mở thẻ). Hạt nước theo kiểu béc (phun mưa, xoay tia, cánh đập, phun sương, nhỏ giọt, sủi gốc) với tầm phun theo áp. Bản đồ lượng nước đã tưới (mm), tiến độ từng vùng và thời gian còn lại để đủ nước. Chạy theo khu hoặc theo lịch của bộ hẹn giờ. |
+| **Bộ hẹn giờ** | Mô phỏng bộ điều khiển các hãng phổ biến ở Việt Nam (Orbit B-hyve, Easy-Dial; Hunter X-Core, Hydrawise, NODE; Rain Bird ESP-TM2, RZXe; Gardena; Galcon; Tuya / Sonoff; timer cơ, điện tử, chu kỳ giây). Giới hạn số khu, chương trình, giờ bắt đầu, bước phút đúng theo máy; % theo mùa, cảm biến mưa, hoãn mưa, tưới tay; màn hình LCD, nhật ký, lịch tuần, nước và điện mỗi tháng; kiểm tra tương thích van (24VAC, 220V, 9V chốt, van gắn vòi) và bơm. |
+| **Thư viện** | Tra cứu ống (3/5, 4/7, 6, 8, PE 16–32, PVC 21–49, PPR), phụ kiện theo cỡ ống, béc kèm bán kính, kiểu phun và cây phù hợp, 30 máy bơm với đường đặc tính, bộ hẹn giờ, van, lọc, cảm biến, nhu cầu nước theo loại cây. |
 
 ## Chạy
 
-Mở `index.html` bằng trình duyệt (cần `model.js` nằm cùng thư mục). Không cần cài đặt gì.
+Phục vụ thư mục bằng một máy chủ tĩnh bất kỳ (ví dụ `python3 -m http.server`) rồi mở `index.html`.
+Mọi thẻ trừ 3D chạy không cần mạng; thẻ 3D cần tải three.js r128 từ cdnjs. Dữ liệu tự lưu trong trình duyệt.
 
 Kiểm thử mô hình (Node ≥ 18):
 
@@ -25,9 +27,21 @@ npm test
 
 | Tệp | Nội dung |
 | --- | --- |
-| `model.js` | Mô hình thủy lực và lịch tưới, không phụ thuộc giao diện. Dùng được trong trình duyệt (`window.TuoiModel`) và Node (`require('./model.js')`). |
-| `index.html` | Giao diện tiếng Việt: sơ đồ hệ thống, ô nhập, biểu đồ, bảng kết quả. Cấu hình tự lưu trong trình duyệt. |
-| `test/model.test.js` | Kiểm tra cân bằng khối lượng, năng lượng, điểm làm việc, van giảm áp, lịch tưới. |
+| `catalog.js` | Thư viện thiết bị: ống, họ phụ kiện và tên phụ kiện theo cỡ, béc, bơm, bộ hẹn giờ, van, cảm biến, nguồn nước, bồn, nhu cầu nước của cây. |
+| `model.js` | Mô hình thủy lực theo nhánh (thẻ Tính nhanh) và lịch tưới. Dùng được trong trình duyệt (`window.TuoiModel`) và Node. |
+| `network.js` | Mô hình mạng ống vẽ trên mặt bằng: dựng đồ thị, chia khu theo van, giải áp/lưu lượng, phụ kiện tự động, bóc vật tư, tóm tắt cho sơ đồ nguyên lý. |
+| `index.html`, `app.js` | Khung giao diện, chuyển thẻ, đồng hồ mô phỏng chung. |
+| `quick.js`, `plan.js`, `schematic.js`, `view3d.js`, `controller.js`, `library.js` | Giao diện từng thẻ. |
+| `test/*.test.js` | Kiểm tra cân bằng khối lượng, năng lượng, điểm làm việc, van giảm áp, lịch tưới; mạng ống khớp mô hình nhánh, phụ kiện, khu van, bồn mái tự chảy. |
+
+### Mạng ống trên mặt bằng (`network.js`)
+
+- Mỗi ống là đường gấp khúc với đỉnh (x, y, z). Ống được cắt tại đỉnh ống khác, tại thiết bị và tại chân dây nối béc; các điểm trùng (trong 2 cm, lệch cao độ ≤ 0,15 m) gộp thành một nút.
+- Béc nối vào đoạn ống gần nhất (khoảng cách tính cả chênh cao, để béc chậu dưới sàn không bị gắn vào ống treo trên giàn). Dây nối: 4/7 mm cho béc nối gai, 6 mm cho béc cắm nhanh, béc ren lắp thẳng trên tê ren.
+- Gốc là bơm (hoặc nguồn nếu không có bơm). Cây BFS từ gốc; mạch vòng bị mở và có cảnh báo. Van điện từ chia khu: mọi nút phía sau van thuộc khu của van.
+- Giải lặp quét ngược (cộng lưu lượng béc từ ngọn về gốc) và quét xuôi (trừ ma sát Darcy–Weisbach, tổn thất thiết bị `dp·(q/q0)²`, chênh cao, van giảm áp kẹp áp), có giảm chấn. Nguồn: đường đặc tính bơm trừ độ cao hút, nước máy `P = P₀(1 − (Q/Qmax)²)`, bồn tự chảy theo cột nước.
+- Phụ kiện: 1 ống ở nút → bịt (hoặc nối ren nếu có thiết bị), 2 ống cùng cỡ gấp > 20° → co, khác cỡ → nối giảm, ống dây nhỏ với ống lớn → khởi thủy, 3 ống → tê / tê giảm, 4 ống → thập.
+- Thời gian tưới vùng: cường độ = Σ lưu lượng béc trong vùng / diện tích (mm/h); phút = nhu cầu mm / cường độ × 60.
 
 ## Mô hình toán
 
@@ -129,6 +143,7 @@ các nhánh cùng khu nhận nước quá lệch nhau; các khu trùng giờ; b�
 ## Giới hạn
 
 - Thông số bơm, béc, đường kính trong của ống là giá trị tham khảo phổ biến; hãy sửa theo nhãn sản phẩm (chọn “Tùy chỉnh”).
-- Mạng ống dạng cây: nguồn → ống chính → điểm chia → các nhánh. Chưa mô phỏng mạch vòng hay nhánh rẽ nhiều cấp.
+- Thẻ Tính nhanh: mạng dạng nguồn → ống chính → điểm chia → các nhánh. Thẻ Mặt bằng giải được nhánh rẽ nhiều cấp nhưng mạch vòng bị mở thành cây.
+- Hạt nước trong 3D chỉ minh họa; lượng nước trên bản đồ tính từ lưu lượng thủy lực, rải đều trong vùng phun (béc phun) hoặc giảm dần theo bán kính (nhỏ giọt).
 - Các khu tưới được tính như chạy lần lượt; nếu hẹn trùng giờ, trang cảnh báo nhưng không cộng dồn lưu lượng.
 - Bơm phun sương áp cao (50–70 bar) không nằm trong danh mục.

@@ -8,6 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.TuoiModel = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
+  const root = typeof self !== 'undefined' ? self : this;
   'use strict';
 
   const G = 9.81;        // m/s²
@@ -16,69 +17,8 @@
   const K_MICRO = 1.5;   // tổn thất cục bộ ở đầu nối + chỗ cong của dây 4 mm
   const V_MAX = 1.5;     // vận tốc khuyến nghị tối đa trong ống (m/s)
 
-  /* ---------- Danh mục (thông số tham khảo, sửa được) ---------- */
-
-  // id = đường kính trong (mm), eps = độ nhám tuyệt đối (mm)
-  const PIPES = {
-    t4:    { name: 'Ống 4 mm (4/7)',  id: 4.0,  eps: 0.0015 },
-    pe16:  { name: 'Ống PE 16 mm',    id: 13.6, eps: 0.0015 },
-    pe20:  { name: 'Ống PE 20 mm',    id: 16.6, eps: 0.0015 },
-    pe25:  { name: 'Ống PE 25 mm',    id: 21.0, eps: 0.0015 },
-    pvc21: { name: 'Ống PVC Ø21',     id: 18.0, eps: 0.0015 },
-    pvc27: { name: 'Ống PVC Ø27',     id: 23.0, eps: 0.0015 },
-    pvc34: { name: 'Ống PVC Ø34',     id: 29.5, eps: 0.0015 }
-  };
-
-  // qn: L/h tại áp pn (bar); x: số mũ béc (0 = bù áp); pmin/pmax: dải áp làm việc (bar); r: bán kính phun (m)
-  const EMITTERS = {
-    pc2:       { name: 'Nhỏ giọt bù áp 2 L/h',              cat: 'Nhỏ giọt',    qn: 2,    pn: 1,   x: 0,    pc: true, pmin: 0.7, pmax: 4 },
-    pc4:       { name: 'Nhỏ giọt bù áp 4 L/h',              cat: 'Nhỏ giọt',    qn: 4,    pn: 1,   x: 0,    pc: true, pmin: 0.7, pmax: 4 },
-    pc8:       { name: 'Nhỏ giọt bù áp 8 L/h',              cat: 'Nhỏ giọt',    qn: 8,    pn: 1,   x: 0,    pc: true, pmin: 0.7, pmax: 4 },
-    arrow:     { name: 'Cắm cọc mũi tên 2 L/h',              cat: 'Nhỏ giọt',    qn: 2,    pn: 1,   x: 0.5,  pmin: 0.5, pmax: 2.5 },
-    adj8:      { name: 'Nhỏ giọt 8 tia điều chỉnh (mở vừa)', cat: 'Nhỏ giọt',    qn: 20,   pn: 1,   x: 0.5,  pmin: 0.3, pmax: 3 },
-    line16:    { name: 'Dây nhỏ giọt 16 mm, 1,6 L/h/lỗ',      cat: 'Dây nhỏ giọt', qn: 1.6, pn: 1,   x: 0.46, pmin: 0.5, pmax: 2.5, inline: true },
-    line16pc:  { name: 'Dây nhỏ giọt bù áp 16 mm, 2 L/h/lỗ', cat: 'Dây nhỏ giọt', qn: 2,   pn: 1.5, x: 0,    pc: true, pmin: 0.6, pmax: 3.5, inline: true },
-    mist1:     { name: 'Phun sương đơn (nối 4 mm)',          cat: 'Phun sương',  qn: 8,    pn: 3,   x: 0.5,  pmin: 2,   pmax: 6 },
-    mist4:     { name: 'Phun sương 4 hướng, 4×7,5 L/h',      cat: 'Phun sương',  qn: 30,   pn: 4,   x: 0.5,  pmin: 3,   pmax: 5 },
-    spray:     { name: 'Phun mưa mini cắm cọc 360°',         cat: 'Phun mưa',    qn: 40,   pn: 1.5, x: 0.5,  pmin: 1,   pmax: 2.5, r: 1 },
-    butterfly: { name: 'Béc bướm xoay 360°',                 cat: 'Phun mưa',    qn: 100,  pn: 2,   x: 0.5,  pmin: 1.2, pmax: 3,   r: 3 },
-    popup:     { name: 'Béc tưới cỏ pop-up 1/2"',            cat: 'Phun mưa',    qn: 500,  pn: 2,   x: 0.5,  pmin: 1.5, pmax: 3.5, r: 3.7 },
-    impact:    { name: 'Béc cánh đập 1/2"',                  cat: 'Phun mưa',    qn: 1000, pn: 2.5, x: 0.5,  pmin: 2,   pmax: 4,   r: 10 }
-  };
-
-  // hmax: cột áp tối đa (m); qmax: lưu lượng tối đa (L/phút); w: công suất (W); n: dạng đường cong H = Hmax·(1−(Q/Qmax)^n)
-  const PUMPS = {
-    sub12:   { name: 'Bơm chìm mini 12V 5W',            hmax: 3,  qmax: 4,   w: 5,    n: 2,   sub: true },
-    sub40:   { name: 'Bơm chìm 220V 40W (hòn non bộ)',  hmax: 3,  qmax: 40,  w: 40,   n: 2,   sub: true },
-    dia60:   { name: 'Bơm màng 12V 60W (áp lực mini)',  hmax: 60, qmax: 4,   w: 60,   n: 1 },
-    dia100:  { name: 'Bơm màng 24V 100W',               hmax: 70, qmax: 6,   w: 100,  n: 1 },
-    per125:  { name: 'Bơm đẩy cao 125W',                hmax: 20, qmax: 30,  w: 125,  n: 1.3 },
-    per200:  { name: 'Bơm đẩy cao 200W',                hmax: 30, qmax: 35,  w: 200,  n: 1.3 },
-    per370:  { name: 'Bơm đẩy cao 370W (0,5 HP)',       hmax: 38, qmax: 40,  w: 370,  n: 1.3 },
-    cen750:  { name: 'Bơm ly tâm 750W (1 HP)',          hmax: 32, qmax: 110, w: 750,  n: 2 },
-    cen1100: { name: 'Bơm ly tâm 1,1 kW (1,5 HP)',      hmax: 38, qmax: 150, w: 1100, n: 2 }
-  };
-
-  // step/min: bước chỉnh và thời gian ngắn nhất (phút); cycle: hẹn theo chu kỳ giây
-  const TIMERS = {
-    digi: { name: 'Timer điện tử (bước 1 phút)',            step: 1,  min: 1 },
-    mech: { name: 'Timer cơ 24h (bước 15 phút)',            step: 15, min: 15 },
-    ctrl: { name: 'Bộ điều khiển nhiều khu + van điện từ',  step: 1,  min: 1 },
-    wifi: { name: 'Công tắc Wi-Fi hẹn giờ',                 step: 1,  min: 1 },
-    tap:  { name: 'Timer van vòi dùng pin',                 step: 1,  min: 1 },
-    cyc:  { name: 'Timer chu kỳ (giây) cho phun sương',     cycle: true }
-  };
-
-  // Nhu cầu nước tham khảo mùa nắng (L/điểm/ngày hoặc mm/ngày)
-  const NEEDS = [
-    { name: 'Chậu nhỏ Ø15–20 cm', v: 0.3, u: 'L' },
-    { name: 'Chậu vừa Ø25–35 cm', v: 1, u: 'L' },
-    { name: 'Chậu lớn Ø40–60 cm', v: 3, u: 'L' },
-    { name: 'Cây bụi, cây ăn trái nhỏ', v: 8, u: 'L' },
-    { name: 'Rau ăn lá', v: 5, u: 'mm' },
-    { name: 'Bãi cỏ', v: 5, u: 'mm' },
-    { name: 'Bồn hoa', v: 4, u: 'mm' }
-  ];
+  const CAT = typeof require === 'function' && typeof module === 'object' ? require('./catalog.js') : root.TuoiCatalog;
+  const { PIPES, EMITTERS, PUMPS, TIMERS, NEEDS } = CAT;
 
   /* ---------- Thủy lực cơ bản ---------- */
 
@@ -104,6 +44,7 @@
   }
 
   function pipeOf(k) { return PIPES[k] || PIPES.pe16; }
+  function microOf(br) { const p = PIPES[br.microType]; return p && p.group === 'micro' ? p : PIPES.t4; }
 
   function emitterOf(br) {
     let e = br.emit === 'custom' ? Object.assign({ name: 'Béc tùy chỉnh', cat: 'Tùy chỉnh' }, br.cust || {}) : EMITTERS[br.emit] || EMITTERS.pc4;
@@ -143,9 +84,9 @@
     const L = Math.max(0, num(br.micro, 0));
     const dz = L > 0 ? num(br.microDz, 0) : 0;
     if (L <= 0) { const f = P => qEmit(e, P); f.pe = P => P; return f; }
-    const key = JSON.stringify([e.qn, e.pn, e.x, e.pc, e.pmin, L, dz]);
+    const tube = microOf(br);
+    const key = JSON.stringify([e.qn, e.pn, e.x, e.pc, e.pmin, L, dz, tube.id]);
     if (nodeCache.has(key)) return nodeCache.get(key);
-    const tube = PIPES.t4;
     const pe = (P, q) => P - dz - headLoss(q, L, tube, 0) - K_MICRO * vhead(q, tube);
     const solve = P => {
       let hi = qEmit(e, P - dz), lo = 0;
@@ -306,7 +247,7 @@
     return {
       name: b.br.name || 'Nhánh', zone: b.br.zone, br: b.br, e, n, Q: r.Q, P0, Pin: r.Pin,
       hfFeed: P0 - r.Pin - b.fDz, vFeed: b.fL > 0 ? vel(r.Q, b.feed) : 0, vLat,
-      vMicro: num(b.br.micro, 0) > 0 ? vel(qmax, PIPES.t4) : 0,
+      vMicro: num(b.br.micro, 0) > 0 ? vel(qmax, microOf(b.br)) : 0,
       nodes, qmin, qmax, qavg, pemin, pemax, nDry, nLow, nHigh, crit,
       eu: qavg > 0 ? qmin / qavg : 0, qvar: qmax > 0 ? (qmax - qmin) / qmax : 0
     };
@@ -497,7 +438,7 @@
       }
       if (b.vLat > V_MAX) w.push({ lvl: 'warn', text: `${nm}: vận tốc đầu ống nhánh ${fmt(b.vLat, 2)} m/s > ${fmt(V_MAX)} m/s – nên dùng ống lớn hơn.` });
       if (b.vFeed > V_MAX) w.push({ lvl: 'warn', text: `${nm}: vận tốc ống dẫn ${fmt(b.vFeed, 2)} m/s > ${fmt(V_MAX)} m/s – mất ${fmt(b.hfFeed, 1)} m áp, nên tăng cỡ ống.` });
-      if (b.vMicro > V_MAX) w.push({ lvl: 'warn', text: `${nm}: dây 4 mm chảy ${fmt(b.vMicro, 2)} m/s – béc quá lớn so với dây 4 mm, nên nối trực tiếp vào ống nhánh.` });
+      if (b.vMicro > V_MAX) w.push({ lvl: 'warn', text: `${nm}: dây nối béc chảy ${fmt(b.vMicro, 2)} m/s – béc quá lớn so với dây 4 mm, nên nối trực tiếp vào ống nhánh.` });
       if (e.cat === 'Phun sương' && b.pemin < 3 * BAR && b.pemin >= e.pminM) w.push({ lvl: 'info', text: `${nm}: phun sương mịn nhất khi áp ≥ 3 bar; hiện ${bar(b.pemin)}.` });
     }
     if (run.vMain > V_MAX) w.push({ lvl: 'warn', text: `${pre}vận tốc trong ống chính ${fmt(run.vMain, 2)} m/s > ${fmt(V_MAX)} m/s, mất ${fmt(run.hfMain, 1)} m áp do ma sát – nên tăng cỡ ống chính.` });
@@ -586,7 +527,7 @@
   }
 
   return {
-    BAR, G, NU, V_MAX, PIPES, EMITTERS, PUMPS, TIMERS, NEEDS,
+    CAT, BAR, G, NU, V_MAX, K_MICRO, PIPES, EMITTERS, PUMPS, TIMERS, NEEDS, microOf, nodeFunction, illinois,
     friction, headLoss, vel, qEmit, emitterOf, pumpOf, pumpHead, equipLoss,
     halves, march, makeBranch, solveRun, maxEmitters, parseTimes, hhmm, branchNeed, planZone,
     runWarnings, compute, comparePumps, fmt, sourceInfo
