@@ -32,14 +32,15 @@ function toast(m, long) { const t = $('#toast'); if (!t) return; t.textContent =
 /* ---------- Lưu tệp ---------- */
 const MIME = { svg: 'image/svg+xml', pdf: 'application/pdf', png: 'image/png', json: 'application/json', csv: 'text/csv;charset=utf-8',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+let dlP = null;
+const dl = () => dlP || (dlP = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null));
 async function save(name, data) {
   const ext = name.split('.').pop(), mime = MIME[ext] || 'application/octet-stream';
-  try {
-    if (window.claude && typeof window.claude.use === 'function') {
-      const d = await window.claude.use('downloads');
-      if (d) { await d.save({ filename: name, data }); return true; }
-    }
-  } catch (e) { console.warn('downloads', e); }
+  const d = await dl();
+  if (d) {
+    try { await d.save({ filename: name, data }); return true; }
+    catch (e) { console.warn('downloads', e); throw new Error('tệp chưa được lưu (đã hủy hoặc bị chặn)'); }
+  }
   const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
@@ -494,5 +495,6 @@ document.addEventListener('click', async e => {
 document.addEventListener('input', e => { if (e.target.id === 'exName' && P()) P().doc.name = e.target.value; });
 document.addEventListener('plan:calc', () => { const el = $('#exName'); if (el && document.activeElement !== el && P()) el.value = P().doc.name || ''; });
 
+dl();
 window.TuoiExport = { save, planSheet, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
 })();

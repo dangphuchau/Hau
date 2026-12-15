@@ -154,7 +154,7 @@ root.addEventListener('click', async e => {
   if (b.dataset.use && window.TuoiPlan) { location.hash = '#mat-bang'; setTimeout(() => window.TuoiPlan.useEmitter(b.dataset.use), 50); }
   if (b.dataset.timer) { window.TuoiCtl && window.TuoiCtl.setModel && window.TuoiCtl.setModel(b.dataset.timer); location.hash = '#hen-gio'; }
   const L = b.dataset.lib;
-  if (L === 'export') { const ok = await window.TuoiExport.save('thu-vien-tuoi.json', U.exportJSON()); if (ok) toast('Đã lưu tệp thư viện'); }
+  if (L === 'export') { try { await window.TuoiExport.save('thu-vien-tuoi.json', U.exportJSON()); toast('Đã lưu tệp thư viện'); } catch (er) { toast('Không lưu được: ' + er.message); } }
   if (L === 'copy') { try { await navigator.clipboard.writeText(U.exportJSON()); toast('Đã sao chép thư viện (JSON)'); } catch (er) { $('#libImp').hidden = false; $('#libImpTxt').value = U.exportJSON(); $('#libImpTxt').select(); toast('Chọn và sao chép trong ô bên dưới'); } }
   if (L === 'import') { const c = $('#libImp'); c.hidden = !c.hidden; }
   if (L === 'merge' || L === 'replace') {
