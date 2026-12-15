@@ -4,9 +4,9 @@
  * Đơn vị: m, áp m cột nước, lưu lượng L/h.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./catalog.js'), require('./model.js'));
-  else root.TuoiNet = factory(root.TuoiCatalog, root.TuoiModel);
-}(typeof self !== 'undefined' ? self : this, function (CAT, M) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./catalog.js'), require('./model.js'), require('./shapes.js'));
+  else root.TuoiNet = factory(root.TuoiCatalog, root.TuoiModel, root.TuoiShape);
+}(typeof self !== 'undefined' ? self : this, function (CAT, M, SH) {
   'use strict';
   const { PIPES, EMITTERS, PUMPS, EQUIP } = CAT;
   const { BAR, headLoss, vel, qEmit, emitterOf, pumpHead, K_MICRO } = M;
@@ -306,14 +306,59 @@
   function irrigation(G0, r) {
     const plan = G0.plan, res = [];
     for (const a of plan.areas || []) {
-      const A = polyArea(a.pts);
-      const em = r.emitters.filter(e => e.st !== 'off' && inPoly([e.it.x, e.it.y], a.pts));
+      const A = SH.areaOf(a);
+      const em = r.emitters.filter(e => e.st !== 'off' && SH.inArea([e.it.x, e.it.y], a, e.it.z));
       const Lh = em.reduce((s, e) => s + e.q, 0), rate = A > 0 ? Lh / A : 0, need = num(a.need, 0);
       res.push({ id: a.id, name: a.name || 'Vùng', A, n: em.length, Lh, rate, need, minutes: rate > 0 && need > 0 ? need / rate * 60 : null });
     }
     const pts = r.emitters.filter(e => e.st !== 'off' && num(e.it.need, 0) > 0).map(e => ({ id: e.id, need: num(e.it.need, 0), q: e.q, minutes: e.q > 0 ? num(e.it.need, 0) / e.q * 60 : null }));
     const all = res.map(x => x.minutes).concat(pts.map(x => x.minutes)).filter(v => v != null);
     return { areas: res, points: pts, minutes: all.length ? Math.max(...all) : null };
+  }
+
+  /* ---------- Nước tới từng cây ----------
+   * Nhỏ giọt, sủi gốc: béc nằm trong vùng rễ thì cả lưu lượng vào gốc.
+   * Phun mưa, phun sương, xoay: lượng nước rải đều trên vùng phun, cây nhận phần vùng phun trùm lên vùng rễ.
+   */
+  const DRIPPY = new Set(['drip', 'dripline', 'bubbler']);
+  function plantWater(G0, r, plants) {
+    const out = [];
+    if (!r || !r.ok) return out;
+    const on = r.emitters.filter(e => e.st !== 'off' && e.q > 0);
+    for (const p of plants || []) {
+      const x = num(p.x, 0), y = num(p.y, 0), z = num(p.z, 0), rr = Math.max(0.05, num(p.root, 0.2));
+      let Lh = 0; const ids = [];
+      for (const e of on) {
+        const sp = EMITTERS[e.it.em] || { pat: 'drip', r: 0.2 }, ez = num(e.it.z, 0);
+        // béc nhỏ giọt phải ở ngang gốc/chậu; béc phun trên cao không quá trần tầng (≈ 3 m)
+        if (ez < z - 0.4 || ez > z + (DRIPPY.has(sp.pat) ? Math.max(1, num(p.h, 0.5) + 0.6) : 3)) continue;
+        const d = Math.hypot(e.it.x - x, e.it.y - y);
+        if (DRIPPY.has(sp.pat)) {
+          const fr = sp.pat === 'bubbler' ? Math.max(0.15, (sp.r || 0.3) * 0.6) : 0.05;
+          if (d <= rr + fr) { Lh += e.q; ids.push(e.id); }
+          continue;
+        }
+        const rf = Math.max(0.1, e.r || sp.r || 0.5);
+        if (d > rf + rr) continue;
+        const arc = Math.max(10, Math.min(360, num(e.it.arc, sp.arc || 360))), rot = num(e.it.rot, 0) * Math.PI / 180;
+        // lấy mẫu vùng rễ 9×9
+        let hit = 0, tot = 0;
+        for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+          const u = (i + 0.5) / 9 * 2 - 1, v = (j + 0.5) / 9 * 2 - 1; if (u * u + v * v > 1) continue;
+          tot++;
+          const qx = x + u * rr - e.it.x, qy = y + v * rr - e.it.y, dq = Math.hypot(qx, qy);
+          if (dq > rf) continue;
+          if (arc < 359 && dq > 0.02) { let da = Math.atan2(qy, qx) - rot; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > arc / 360 * Math.PI) continue; }
+          hit++;
+        }
+        if (!hit) continue;
+        const foot = Math.PI * rf * rf * arc / 360, over = Math.PI * rr * rr * hit / tot;
+        Lh += e.q * Math.min(1, over / foot); ids.push(e.id);
+      }
+      const need = num(p.need, 0);
+      out.push({ id: p.id, Lh, n: ids.length, ids, need, minutes: Lh > 0 && need > 0 ? need / Lh * 60 : null });
+    }
+    return out;
   }
 
   /* ---------- Phụ kiện tự động ---------- */
@@ -449,5 +494,5 @@
     return desc;
   }
 
-  return { build, solve, irrigation, fittings, bom, describe, polyArea, inPoly, projSeg, waterLevel, linkTube, emitterSpec };
+  return { build, solve, irrigation, plantWater, fittings, bom, describe, polyArea, inPoly, projSeg, waterLevel, linkTube, emitterSpec };
 }));

@@ -126,7 +126,20 @@ const PLAN_STYLE = [
   ['.dim path', { stroke: '#526472', 'stroke-width': '0.7', fill: 'none' }],
   ['.dim text', { 'font-size': '10.5', fill: '#0f1d28', halo: 1 }],
   ['.note text', { 'font-size': '11', 'font-style': 'italic', fill: '#526472', halo: 1 }],
-  ['.fit.man path', { stroke: '#7d4fd8' }], ['.fit.man rect', { stroke: '#7d4fd8' }]
+  ['.fit.man path', { stroke: '#7d4fd8' }], ['.fit.man rect', { stroke: '#7d4fd8' }],
+  ['.gh', { opacity: '0.18' }], ['.pw', { fill: 'none', 'stroke-width': '0.9', 'stroke-dasharray': '3 2' }], ['.pw.ok', { stroke: '#1e7fe0' }], ['.pw.no', { stroke: '#e0352b' }]
+];
+const ELEV_STYLE = [
+  ['.earth', { fill: '#efe6d6' }], ['.gline', { stroke: '#7a6a52', 'stroke-width': '1.6' }],
+  ['.slab', { fill: '#cfd6dc' }], ['.lvline', { stroke: '#8796a1', 'stroke-width': '0.8', 'stroke-dasharray': '8 5' }],
+  ['.lvmark', { fill: 'none', stroke: '#0f1d28', 'stroke-width': '1' }], ['.lvt', { 'font-size': '11', 'font-weight': '700', fill: '#0f1d28' }],
+  ['.lvz', { 'font-size': '10.5', fill: '#526472' }], ['.lvh', { 'font-size': '10.5', fill: '#526472' }],
+  ['.ewall', { fill: '#78848e', 'fill-opacity': '0.12', stroke: '#9aa7b2', 'stroke-width': '0.8' }], ['.ewall.rail', { fill: 'none', 'stroke-dasharray': '4 3' }],
+  ['.earea', { fill: '#1d7a38', 'fill-opacity': '0.55' }],
+  ['.et', { 'font-size': '9.5', fill: '#0f1d28', halo: 1 }], ['.et.b', { 'font-weight': '700' }],
+  ['.head', { stroke: '#3898ec', 'stroke-opacity': '0.55', 'stroke-width': '3.5' }], ['.headcap', { stroke: '#1e7fe0', 'stroke-width': '1.6' }],
+  ['.headp', { stroke: '#1e7fe0', 'stroke-width': '1.6', 'stroke-dasharray': '5 3' }], ['.dimz', { stroke: '#0f1d28', 'stroke-width': '1', fill: 'none' }],
+  ['.tank', { fill: '#3d7fc4', 'fill-opacity': '0.15', stroke: '#0a62b5', 'stroke-width': '1.4' }], ['.tankw', { fill: '#2f8fd6', 'fill-opacity': '0.45' }]
 ];
 const SCH_STYLE = [
   ['text', { 'font-size': '13', fill: '#0f1d28' }],
@@ -236,6 +249,52 @@ function planSheet(pdf) {
   standalone(el.querySelector('#dwg'), PLAN_STYLE, k, pdf);
   standalone(el, [], 1, pdf);
   return { el, N };
+}
+
+/* ---------- Mặt đứng khổ A3 ---------- */
+function elevSheet(pdf) {
+  const E = window.TuoiElev, [u0, z0, u1, z1] = E.extent(), ax = 16 * MM, ay = 16 * MM, aw = 283 * MM, ah = 265 * MM;
+  const want = +(($('#exScale') || {}).value || 0), padU = 3.2, padZ = 1.5;
+  let N = want;
+  if (!N) { N = SCALES[SCALES.length - 1]; for (const n of SCALES) { const s = 1000 / n * MM; if ((u1 - u0 + 2 * padU) * s <= aw && (z1 - z0 + 2 * padZ) * s <= ah - 20) { N = n; break; } } }
+  const s = 1000 / N * MM;
+  const V = { s, tx: ax + 30 * MM + (aw - 30 * MM) / 2 - (u0 + u1) / 2 * s, ty: ay + ah / 2 + (z0 + z1) / 2 * s, W: PW, H: PH };
+  const dwg = unvar(E.svg(V));
+  const px = 305 * MM;
+  let h = `<rect x="0" y="0" width="${PW}" height="${PH}" fill="#ffffff"/><rect x="${10 * MM}" y="${10 * MM}" width="${400 * MM}" height="${277 * MM}" fill="none" stroke="#0f1d28" stroke-width="1.6"/><path d="M${px - 3 * MM} ${10 * MM}V${287 * MM}" stroke="#0f1d28" stroke-width="1"/>`;
+  h += `<clipPath id="eclip"><rect x="${ax - 4 * MM}" y="${ay - 4 * MM}" width="${aw + 6 * MM}" height="${ah + 6 * MM}"/></clipPath><g clip-path="url(#eclip)" id="edwg">${dwg}</g>`;
+  let y = 18 * MM; const tx = px + 2 * MM, row = 14, cut = (t, n) => (t = String(t)).length > n ? t.slice(0, n - 1) + '…' : t;
+  const line = (t, o = {}) => { h += `<text x="${o.x || tx}" y="${y}" font-size="${o.fs || 9.5}"${o.b ? ' font-weight="700"' : ''} fill="${o.c || '#0f1d28'}">${xml(t)}</text>`; };
+  line('ÁP LỰC THEO TẦNG', { b: 1, fs: 12 }); y += 18;
+  for (const r of E.byLevel().filter(r => r.em.length)) {
+    const on = r.em.filter(e => e.st !== 'off');
+    if (!on.length) { line(`${r.l.name}: ${r.em.length} béc · khu tắt`); y += row; continue; }
+    const lo = Math.min(...on.map(e => e.Pe)) / BAR, hi = Math.max(...on.map(e => e.Pe)) / BAR, bad = on.filter(e => e.st !== 'ok').length;
+    line(cut(`${r.l.name} (+${fm(r.l.z, 2)} m): ${on.length} béc · ${fm(lo, 2)}–${fm(hi, 2)} bar`, 58), { c: bad ? '#a3500a' : '#0f1d28' }); y += row;
+  }
+  y += 6; line('KÝ HIỆU', { b: 1, fs: 11 }); y += 16;
+  const sym = [
+    [yy => `<path d="M${tx + 13} ${yy + 2}V${yy - 10}" stroke="#3898ec" stroke-opacity="0.55" stroke-width="3.5"/>`, 'Cột áp còn lại tại béc (1 m = 0,1 bar)'],
+    [yy => `<circle cx="${tx + 13}" cy="${yy - 3.5}" r="4.5" fill="#2fbf5b" stroke="#ffffff"/>`, 'Béc: xanh đủ áp, cam thiếu, tím quá áp'],
+    [yy => `<rect x="${tx + 2}" y="${yy - 6}" width="22" height="5" fill="#cfd6dc"/>`, 'Sàn tầng, cao độ hoàn thiện'],
+    [yy => `<path d="M${tx} ${yy - 3.5}H${tx + 26}" stroke="#8d99a3" stroke-width="3"/>`, 'Ống đứng, ống nhánh theo màu loại ống']
+  ];
+  for (const [g, t] of sym) { h += g(y); line(t, { x: tx + 32 }); y += row + 2; }
+  y += 6; line('THÔNG SỐ CHÍNH', { b: 1, fs: 11 }); y += 15;
+  for (const [kk, v] of summary().filter(r => !/^(Công trình|Ngày lập)$/.test(r[0]))) { if (y > 228 * MM) break; line(cut(kk + ': ' + v, 62), { fs: 8.5 }); y += 12; }
+  const by = 232 * MM, bx = px - 3 * MM, bw = 410 * MM - bx, rows = [['CÔNG TRÌNH', project()], ['HẠNG MỤC', `Mặt đứng hệ thống tưới (${E.dir === 'x' ? 'mặt chính' : 'mặt bên'})`], ['TỈ LỆ', `1:${N} (khổ A3)`], ['NGÀY', today()], ['THIẾT KẾ', ''], ['KIỂM TRA', ''], ['BẢN VẼ SỐ', 'TT-02']], rh = (287 * MM - by) / rows.length;
+  h += `<rect x="${bx}" y="${by}" width="${bw}" height="${287 * MM - by}" fill="#ffffff" stroke="#0f1d28" stroke-width="1"/><path d="M${bx + 22 * MM} ${by}V${287 * MM}" stroke="#0f1d28" stroke-width="0.5"/>`;
+  rows.forEach(([kk, v], i) => { const yy = by + i * rh; if (i) h += `<path d="M${bx} ${yy}H${bx + bw}" stroke="#0f1d28" stroke-width="0.5"/>`; h += `<text x="${bx + 2 * MM}" y="${yy + rh / 2 + 3}" font-size="8" fill="#526472">${kk}</text><text x="${bx + 24 * MM}" y="${yy + rh / 2 + 3.5}" font-size="${i ? 9.5 : 10.5}"${i < 2 ? ' font-weight="700"' : ''} fill="#0f1d28">${xml(cut(v, 44))}</text>`; });
+  h += `<text x="${ax}" y="${ay + 2 * MM}" font-size="14" font-weight="700" fill="#0f1d28">MẶT ĐỨNG HỆ THỐNG TƯỚI · TỈ LỆ 1:${N}</text>`;
+  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 ${PW.toFixed(2)} ${PH.toFixed(2)}" font-family="${pdf ? PDFFONT : FONT}">${h}</svg>`);
+  standalone(el.querySelector('#edwg'), ELEV_STYLE, 1, pdf);
+  standalone(el, [], 1, pdf);
+  return { el, N };
+}
+async function elevPdf() {
+  const pdf = await pdfDoc(), e = elevSheet(true);
+  await drawSvg(pdf, e.el, 0, 0, 420, 297);
+  return pdf.output('blob');
 }
 
 /* ---------- Sơ đồ nguyên lý ---------- */
@@ -443,6 +502,7 @@ const n0 = v => v === '' || v == null ? '' : fm(v, 0), n2 = v => v === '' || v =
 async function fullPdf() {
   const pdf = await pdfDoc(), plan = planSheet(true);
   await drawSvg(pdf, plan.el, 0, 0, 420, 297);
+  if (window.TuoiElev && P().doc.levels && P().doc.levels.length) { pdf.addPage('a3', 'landscape'); await drawSvg(pdf, elevSheet(true).el, 0, 0, 420, 297); }
   pdf.addPage('a3', 'landscape');
   const sch = schSheet(true), r = Math.min(400 / sch.w, 277 / sch.h);
   await drawSvg(pdf, sch.el, (420 - sch.w * r) / 2, 10, sch.w * r, sch.h * r);
@@ -477,6 +537,8 @@ const JOBS = {
   'docx': async () => save(`thuyet-minh-${slug(project())}.docx`, await docx()),
   'xlsx': async () => save(`khoi-luong-${slug(project())}.xlsx`, await planWorkbook()),
   'csv': async () => save(`khoi-luong-${slug(project())}.csv`, csv([['STT', 'Nhóm', 'Tên vật tư', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền']].concat(bomRows().map((r, i) => [i + 1, r.group, r.name, r.unit, r.qty, r.price, r.qty * r.price])))),
+  'elev-svg': async () => save(`mat-dung-${slug(project())}.svg`, ser(elevSheet(false).el)),
+  'elev-pdf': async () => save(`mat-dung-${slug(project())}.pdf`, await elevPdf()),
   'sch-svg': async () => save(`so-do-nguyen-ly-${slug(project())}.svg`, ser(schSheet(false).el)),
   'sch-pdf': async () => save(`so-do-nguyen-ly-${slug(project())}.pdf`, await schPdf()),
   'sch-png': async () => { const s = schSheet(false); return save(`so-do-nguyen-ly-${slug(project())}.png`, await png(s.el, s.w, s.h, 2)); },
@@ -497,5 +559,5 @@ document.addEventListener('input', e => { if (e.target.id === 'exName' && P()) P
 document.addEventListener('plan:calc', () => { const el = $('#exName'); if (el && document.activeElement !== el && P()) el.value = P().doc.name || ''; });
 
 dl();
-window.TuoiExport = { save, planSheet, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
+window.TuoiExport = { save, planSheet, elevSheet, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
 })();

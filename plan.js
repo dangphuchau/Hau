@@ -1,6 +1,6 @@
 /* Thẻ "Mặt bằng": trình vẽ kiểu CAD cho hệ thống tưới */
 {
-const C = window.TuoiCatalog, N = window.TuoiNet, M = window.TuoiModel, BAR = M.BAR;
+const C = window.TuoiCatalog, N = window.TuoiNet, M = window.TuoiModel, BAR = M.BAR, SH = window.TuoiShape, PL = window.TuoiPlants;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fm = (v, d) => M.fmt(v, d == null ? 1 : d);
@@ -23,6 +23,7 @@ function along(pts, step, start, off, mk) {
   }
   return out;
 }
+const PLANT = (sp, x, y, z, o) => { const s = PL.PLANTS[sp] || PL.PLANTS.potM; return Object.assign({ id: nid('c'), sp, x: +x.toFixed(3), y: +y.toFixed(3), z, d: s.d, h: s.h, need: s.need, root: s.root }, o || {}); };
 const E = (em, x, y, z, o) => Object.assign({ id: nid('e'), kind: 'emitter', em, x: +x.toFixed(3), y: +y.toFixed(3), z }, o || {});
 const SAMPLES = {
   garden: { name: 'Sân vườn nhà phố 8 × 10 m, 3 khu', make() {
@@ -44,6 +45,8 @@ const SAMPLES = {
     const lawn = [[2, 4, 90, 45], [7.5, 4, 90, 135], [7.5, 9.5, 90, 225], [2, 9.5, 90, 315], [4.75, 4, 180, 90], [7.5, 6.75, 180, 180], [4.75, 9.5, 180, 270], [2, 6.75, 180, 0], [4.75, 6.75, 360, 0]];
     for (const [x, y, arc, rot] of lawn) items.push(E('popup', x, y, 0, { arc, rot }));
     for (let y = 1; y <= 9.2; y += 1) items.push(E('spray180', 0.75, y, 0.3, { rot: 0, arc: 180 }));
+    const plants = [[3.3, 5.3, 'fruitY'], [6.2, 8.2, 'fruitY'], [7.4, 2.6, 'palm']].map(([x, y, sp]) => PLANT(sp, x, y, 0));
+    for (let y = 1.5; y <= 9; y += 1.5) plants.push(PLANT('rose', 1.0, y, 0));
     const pipes = [
       { id: nid('l'), type: 'pvc27', pts: [[7, 0.5, 0], [1.6, 0.5, 0]], label: 'Ống chính PVC 27' },
       { id: nid('l'), type: 'pvc27', pts: [[6.2, 0.5, 0], [6.2, 0.95, 0], [7.7, 0.95, 0], [7.7, 9.6, -0.2], [1.85, 9.6, -0.2], [1.85, 3.85, -0.2], [7.3, 3.85, -0.2]], label: 'Ống PVC 27 âm đất quanh bãi cỏ' },
@@ -64,7 +67,7 @@ const SAMPLES = {
         { id: nid('a'), name: 'Bồn hoa sát tường', plant: 'Bồn hoa', need: 4, pts: poly(0.15, 0.7, 1.1, 9.1) },
         { id: nid('a'), name: 'Luống rau', plant: 'Rau ăn lá', need: 5, pts: poly(2.1, 1.3, 4.8, 2) }
       ],
-      pipes, items, fits: {}, dims: [{ id: nid('d'), a: [0, 10], b: [8, 10], off: 0.6 }, { id: nid('d'), a: [8, 0], b: [8, 10], off: 0.6 }], notes: [{ id: nid('n'), x: 3.2, y: 0.35, text: 'Tường nhà, timer gắn cao 1,4 m' }]
+      pipes, items, plants, fits: {}, dims: [{ id: nid('d'), a: [0, 10], b: [8, 10], off: 0.6 }, { id: nid('d'), a: [8, 0], b: [8, 10], off: 0.6 }], notes: [{ id: nid('n'), x: 3.2, y: 0.35, text: 'Tường nhà, timer gắn cao 1,4 m' }]
     };
   } },
   balcony: { name: 'Ban công chung cư 5 × 1,6 m', make() {
@@ -74,7 +77,9 @@ const SAMPLES = {
       { id: nid('t'), kind: 'timer', timer: 'digi', x: 0.2, y: 0.15, z: 1.2 },
       { id: nid('q'), kind: 'prv', model: 'prv', set: 1.5, x: 1.1, y: 0.2, z: 0.02 }
     ];
-    for (let x = 0.9; x <= 4.7; x += 0.55) items.push(E('pc4', x, 1.3, 0.25, { need: 1 }));
+    const plants = [];
+    for (let x = 0.9; x <= 4.7; x += 0.55) { items.push(E('pc4', x, 1.3, 0.25, { need: 1 })); plants.push(PLANT('potM', x, 1.3, 0)); }
+    for (let x = 1.2; x <= 4.6; x += 0.85) plants.push(PLANT('orchid', x, 1.42, 0));
     for (let x = 1.2; x <= 4.6; x += 0.85) items.push(E('mist6', x, 1.42, 2.3));
     return {
       name: 'Ban công', maxLink: 1.5,
@@ -84,7 +89,7 @@ const SAMPLES = {
         { id: nid('l'), type: 'pe16', pts: [[0.6, 0.2, 0], [0.8, 0.2, 0.02], [4.75, 0.2, 0.02], [4.75, 1.15, 0.02], [0.75, 1.15, 0.02]], label: 'Ống 16 sát tường, chân lan can' },
         { id: nid('l'), type: 'pu6', pts: [[0.8, 0.2, 0.02], [0.8, 0.2, 2.3], [0.8, 1.42, 2.3], [4.7, 1.42, 2.3]], label: 'Ống 6 mm phun sương' }
       ],
-      items, fits: {}, dims: [{ id: nid('d'), a: [0, 0], b: [5, 0], off: -0.5 }], notes: [{ id: nid('n'), x: 1.5, y: 0.75, text: 'Lan treo dưới giàn 2,3 m' }]
+      items, plants, fits: {}, dims: [{ id: nid('d'), a: [0, 0], b: [5, 0], off: -0.5 }], notes: [{ id: nid('n'), x: 1.5, y: 0.75, text: 'Lan treo dưới giàn 2,3 m' }]
     };
   } },
   roof: { name: 'Sân thượng tầng 2, bồn mái tự chảy', make() {
@@ -113,20 +118,40 @@ const SAMPLES = {
   } }
 };
 
+if (window.TuoiBuild) SAMPLES.tower = { name: 'Nhà phố 5 tầng, bơm tầng trệt tưới ban công lầu 2–4', make: () => window.TuoiBuild.make({}) };
+
 /* ---------- Trạng thái ---------- */
 let doc;
 try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && Array.isArray(d.pipes)) doc = d; } catch (e) {}
 if (!doc) doc = SAMPLES.garden.make();
-['walls', 'areas', 'pipes', 'items', 'dims', 'notes'].forEach(k => { if (!Array.isArray(doc[k])) doc[k] = []; });
-doc.fits = doc.fits || {};
+function norm(d) { ['walls', 'areas', 'pipes', 'items', 'dims', 'notes', 'plants', 'levels'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.fits = d.fits || {}; return d; }
+norm(doc);
 const view = { s: 50, tx: 40, ty: 40 };
 let tool = 'select', sel = null, draft = null, cursor = [0, 0], snapR = null, drag = null, shift = false, space = false;
-const opt = { pipe: 'pe16', pz: 0.02, base: 0, em: 'pc4', dev: 'valve', devModel: 'sv24', wallT: 0.2, wallH: 2.8, snap: true, ortho: false, hug: true, hugOff: 0.06, grid: 0.1, zone: 'all',
-  L: { grid: 1, walls: 1, areas: 1, cover: 1, pipes: 1, links: 1, fits: 1, items: 1, labels: 1, dims: 1 } };
-let G = null, R = null, FITS = [], IRR = null, BOM = null;
+const opt = { ashape: 'poly', stripW: 0.6, stripSmooth: true, hole: false, plant: 'potM', lvlId: '', pipe: 'pe16', pz: 0.02, base: 0, em: 'pc4', dev: 'valve', devModel: 'sv24', wallT: 0.2, wallH: 2.8, snap: true, ortho: false, hug: true, hugOff: 0.06, grid: 0.1, zone: 'all',
+  L: { grid: 1, walls: 1, areas: 1, cover: 1, plants: 1, pipes: 1, links: 1, fits: 1, items: 1, labels: 1, dims: 1 } };
+let G = null, R = null, FITS = [], IRR = null, BOM = null, PW = [];
 const undoS = [], redoS = [];
 function snapshot() { undoS.push(JSON.stringify(doc)); if (undoS.length > 80) undoS.shift(); redoS.length = 0; }
-function restore(j) { doc = JSON.parse(j); sel = null; changed(); }
+function restore(j) { doc = norm(JSON.parse(j)); sel = null; changed(); }
+
+/* ---------- Tầng: lọc đối tượng theo tầng đang vẽ ---------- */
+const levels = () => doc.levels.slice().sort((a, b) => a.z - b.z);
+function lvlRange() {
+  if (!opt.lvlId) return null;
+  const L = levels(), i = L.findIndex(l => l.id === opt.lvlId);
+  if (i < 0) { opt.lvlId = ''; return null; }
+  return [L[i].z - 0.3, i + 1 < L.length ? L[i + 1].z - 0.3 : Infinity];
+}
+const lvlZ = () => opt.lvlId ? opt.base : undefined;
+function vis(t, o) {
+  const r = lvlRange(); if (!r) return true;
+  const on = z => { z = +z || 0; return z >= r[0] && z < r[1]; };
+  if (t === 'pipe') { const zs = o.pts.map(p => +p[2] || 0); return zs.some(on) || (Math.min(...zs) < r[0] && Math.max(...zs) >= r[1]); }
+  if (t === 'item' || t === 'plant' || t === 'wall' || t === 'area') return on(o.z);
+  return true;
+}
+const gh = (t, o) => vis(t, o) ? '' : ' gh';
 
 /* ---------- Toạ độ ---------- */
 const toW = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left - view.tx) / view.s, (e.clientY - r.top - view.ty) / view.s]; };
@@ -135,6 +160,7 @@ function bounds() {
   const P = [];
   for (const o of all()) for (const p of o.pts) P.push(p);
   for (const i of doc.items) P.push([i.x, i.y]);
+  for (const c of doc.plants) { const r = (PL.val(c, 'd') || 0.3) / 2; P.push([c.x - r, c.y - r], [c.x + r, c.y + r]); }
   if (!P.length) return [0, 0, 10, 8];
   return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
 }
@@ -148,7 +174,7 @@ function fit() {
 /* ---------- Bắt điểm ---------- */
 function hugLines() {
   const L = [];
-  for (const w of doc.walls) for (let i = 0; i + 1 < w.pts.length; i++) {
+  for (const w of doc.walls) if (vis('wall', w)) for (let i = 0; i + 1 < w.pts.length; i++) {
     const a = w.pts[i], b = w.pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1e-6) continue;
     const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, o = (+w.t || 0.2) / 2 + opt.hugOff;
     for (const sg of [1, -1]) L.push({ a: [a[0] - uy * o * sg - ux * o, a[1] + ux * o * sg - uy * o], b: [b[0] - uy * o * sg + ux * o, b[1] + ux * o * sg + uy * o], u: [ux, uy] });
@@ -166,10 +192,12 @@ function snap(w, from) {
   let best = null;
   const cand = (p, kind, pri, z) => { const d = Math.hypot(p[0] - w[0], p[1] - w[1]); if (d < tol && (!best || pri < best.pri || (pri === best.pri && d < best.d))) best = { p: [p[0], p[1]], kind, d, pri, z }; };
   if (opt.snap) {
-    for (const pp of doc.pipes) pp.pts.forEach(v => cand(v, 'đầu/đỉnh ống', 0, v[2]));
-    for (const i of doc.items) cand([i.x, i.y], 'thiết bị', 0, i.z);
-    for (const o of [...doc.walls, ...doc.areas]) o.pts.forEach(v => cand(v, 'đỉnh', 1));
-    if (!best || best.pri > 0) for (const pp of doc.pipes) for (let i = 0; i + 1 < pp.pts.length; i++) { const r = N.projSeg(w, pp.pts[i], pp.pts[i + 1]); if (r.d < tol * 0.8) cand(r.q, 'trên ống (tạo tê)', 2, r.q[2]); }
+    const vp = doc.pipes.filter(pp => vis('pipe', pp));
+    for (const pp of vp) pp.pts.forEach(v => cand(v, 'đầu/đỉnh ống', 0, v[2]));
+    for (const i of doc.items) if (vis('item', i)) cand([i.x, i.y], 'thiết bị', 0, i.z);
+    for (const o of doc.walls) if (vis('wall', o)) o.pts.forEach(v => cand(v, 'đỉnh', 1));
+    for (const o of doc.areas) if (vis('area', o)) (o.shape ? SH.handles(o) : o.pts).forEach(v => cand(v, 'đỉnh', 1));
+    if (!best || best.pri > 0) for (const pp of vp) for (let i = 0; i + 1 < pp.pts.length; i++) { const r = N.projSeg(w, pp.pts[i], pp.pts[i + 1]); if (r.d < tol * 0.8) cand(r.q, 'trên ống (tạo tê)', 2, r.q[2]); }
     if (opt.hug && ['pipe', 'emitter', 'device'].includes(tool) && (!best || best.pri > 1)) {
       const near = hugLines().map(l => Object.assign(l, { r: N.projSeg(w, l.a, l.b) })).filter(l => l.r.d < tol * 1.3);
       let corner = null;
@@ -235,32 +263,42 @@ function render(ex) {
     g += `<path d="${d1}" class="g1" vector-effect="non-scaling-stroke"/><path d="${d2}" class="g2" vector-effect="non-scaling-stroke"/>`;
   }
   const isSel = (t, id) => sel && sel.t === t && sel.id === id;
+  const ring = pts => 'M' + pts.map(p => p[0] + ' ' + p[1]).join('L') + 'Z';
   if (opt.L.areas) for (const a of doc.areas) {
-    const A = N.polyArea(a.pts), c = a.pts.reduce((m, p) => [m[0] + p[0] / a.pts.length, m[1] + p[1] / a.pts.length], [0, 0]);
+    const A = SH.areaOf(a), c = SH.labelPt(a), g0 = gh('area', a);
     const ir = IRR && IRR.areas.find(x => x.id === a.id);
-    g += `<polygon data-t="area" data-id="${a.id}" points="${a.pts.map(p => p.join(',')).join(' ')}" class="area${isSel('area', a.id) ? ' sel' : ''}" vector-effect="non-scaling-stroke"/>`;
-    if (opt.L.labels) g += `<g ${px(c)} class="lbl"><text text-anchor="middle" y="-4" font-weight="700">${esc(a.name)}</text><text text-anchor="middle" y="11">${fm(A, 1)} m²${ir && ir.minutes ? ` · ${fm(ir.minutes, 0)} phút` : ''}</text></g>`;
+    g += `<path data-t="area" data-id="${a.id}" d="${ring(a.pts)}${(a.holes || []).map(h => ring(h.pts)).join('')}" fill-rule="evenodd" class="area${isSel('area', a.id) ? ' sel' : ''}${g0}" vector-effect="non-scaling-stroke"/>`;
+    if (opt.L.labels && !g0) g += `<g ${px(c)} class="lbl"><text text-anchor="middle" y="-4" font-weight="700">${esc(a.name)}</text><text text-anchor="middle" y="11">${fm(A, 1)} m²${ir && ir.minutes ? ` · ${fm(ir.minutes, 0)} phút` : ''}</text></g>`;
+  }
+  if (opt.L.plants) for (const c of doc.plants) {
+    const sp = PL.spec(c), r = Math.max(0.06, (PL.val(c, 'd') || 0.3) / 2), w = PW.find(x => x.id === c.id), g0 = gh('plant', c);
+    const leaf = '#' + (sp.leaf || 0x3f8f3f).toString(16).padStart(6, '0'), fl = sp.flower ? '#' + sp.flower.toString(16).padStart(6, '0') : null;
+    const ok = w && w.Lh > 0, ring2 = !w ? '' : ok ? 'pw ok' : 'pw no';
+    g += `<g data-t="plant" data-id="${c.id}" class="plant${isSel('plant', c.id) ? ' sel' : ''}${g0}"><circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${leaf}" fill-opacity="${sp.form === 'grass' ? 0.12 : 0.28}" stroke="${leaf}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`;
+    if (sp.form === 'palm' || sp.form === 'tree') for (let k = 0; k < (sp.form === 'palm' ? 7 : 5); k++) { const t = k / (sp.form === 'palm' ? 7 : 5) * 6.283; g += `<path d="M${c.x} ${c.y}L${c.x + r * 0.92 * Math.cos(t)} ${c.y + r * 0.92 * Math.sin(t)}" stroke="${leaf}" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
+    if (ring2 && !g0) g += `<circle cx="${c.x}" cy="${c.y}" r="${Math.max(0.05, +c.root || sp.root)}" class="${ring2}" vector-effect="non-scaling-stroke"/>`;
+    g += `<g ${px([c.x, c.y])}>${sp.pot ? `<rect x="-4" y="-4" width="8" height="8" rx="2" fill="#b35a2e" stroke="#fff" stroke-width="1"/>` : `<circle r="3" fill="#6b4a2b" stroke="#fff" stroke-width="1"/>`}${fl ? `<circle cx="4" cy="-4" r="2.4" fill="${fl}"/>` : ''}${opt.L.labels && !g0 && ((s >= 110 && r * s > 22) || isSel('plant', c.id)) ? `<text y="${Math.max(14, r * s + 11)}" text-anchor="middle" class="t">${esc(c.name || sp.name.split(/[(,–]/)[0].trim())}</text>` : ''}</g></g>`;
   }
   if (opt.L.cover && R && R.ok) for (const e of R.emitters) {
-    const sp = C.EMITTERS[e.it.em]; if (!sp || e.st === 'off' || e.r <= 0) continue;
+    const sp = C.EMITTERS[e.it.em]; if (!sp || e.st === 'off' || e.r <= 0 || !vis('item', e.it)) continue;
     const r = e.r, arc = +e.it.arc || sp.arc || 360, rot = (+e.it.rot || 0) * Math.PI / 180;
     const cl = e.st === 'ok' ? 'cov' : 'cov bad';
     if (arc >= 359) g += `<circle cx="${e.it.x}" cy="${e.it.y}" r="${r}" class="${cl}" vector-effect="non-scaling-stroke"/>`;
     else { const a0 = rot - arc / 2 * Math.PI / 180, a1 = rot + arc / 2 * Math.PI / 180; g += `<path d="M${e.it.x} ${e.it.y}L${e.it.x + r * Math.cos(a0)} ${e.it.y + r * Math.sin(a0)}A${r} ${r} 0 ${arc > 180 ? 1 : 0} 1 ${e.it.x + r * Math.cos(a1)} ${e.it.y + r * Math.sin(a1)}Z" class="${cl}" vector-effect="non-scaling-stroke"/>`; }
   }
-  if (opt.L.walls) for (const w of doc.walls) g += `<polyline data-t="wall" data-id="${w.id}" points="${w.pts.map(p => p.join(',')).join(' ')}" class="wall${isSel('wall', w.id) ? ' sel' : ''}" stroke-width="${+w.t || 0.2}"/>`;
+  if (opt.L.walls) for (const w of doc.walls) g += `<polyline data-t="wall" data-id="${w.id}" points="${w.pts.map(p => p.join(',')).join(' ')}" class="wall${isSel('wall', w.id) ? ' sel' : ''}${gh('wall', w)}" stroke-width="${+w.t || 0.2}"/>`;
   if (opt.L.links && G) for (const e of G.emitters) {
-    if (e.direct) continue; const h = G.nodes[e.host];
+    if (e.direct || !vis('item', e.it)) continue; const h = G.nodes[e.host];
     g += `<line x1="${h.x}" y1="${h.y}" x2="${e.it.x}" y2="${e.it.y}" class="link" stroke="${pipeCol(e.tube)}" vector-effect="non-scaling-stroke"/>`;
   }
   if (opt.L.pipes) for (const p of doc.pipes) {
     const fast = R && R.ok && R.edges.some(e => e.pid === p.id && e.v > 1.5);
-    g += `<polyline data-t="pipe" data-id="${p.id}" points="${p.pts.map(v => v[0] + ',' + v[1]).join(' ')}" fill="none" stroke="${pipeCol(p.type)}" stroke-width="${pipeW(p.type)}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="pipe${isSel('pipe', p.id) ? ' sel' : ''}${fast ? ' fast' : ''}"/>`;
+    g += `<polyline data-t="pipe" data-id="${p.id}" points="${p.pts.map(v => v[0] + ',' + v[1]).join(' ')}" fill="none" stroke="${pipeCol(p.type)}" stroke-width="${pipeW(p.type)}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="pipe${isSel('pipe', p.id) ? ' sel' : ''}${fast ? ' fast' : ''}${gh('pipe', p)}"/>`;
     for (let i = 0; i + 1 < p.pts.length; i++) {
       const a = p.pts[i], b = p.pts[i + 1];
       if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3 && Math.abs((a[2] || 0) - (b[2] || 0)) > 1e-3) g += `<g ${px(a)}><circle r="7" fill="#fff" stroke="${pipeCol(p.type)}" stroke-width="2"/><path d="M0 ${b[2] > a[2] ? 4 : -4}V${b[2] > a[2] ? -4 : 4}M-3 ${b[2] > a[2] ? -1 : 1}L0 ${b[2] > a[2] ? -4 : 4}L3 ${b[2] > a[2] ? -1 : 1}" fill="none" stroke="${pipeCol(p.type)}" stroke-width="1.5"/>${opt.L.labels ? `<text x="9" y="4" class="t">${fm(a[2], 2)}→${fm(b[2], 2)} m</text>` : ''}</g>`;
     }
-    if (opt.L.labels && s > 25) {
+    if (opt.L.labels && s > 25 && vis('pipe', p)) {
       let bi = 0, bl = 0; for (let i = 0; i + 1 < p.pts.length; i++) { const l = Math.hypot(p.pts[i + 1][0] - p.pts[i][0], p.pts[i + 1][1] - p.pts[i][1]); if (l > bl) { bl = l; bi = i; } }
       if (bl * s > 160) {
         const a = p.pts[bi], b = p.pts[bi + 1], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
@@ -278,10 +316,10 @@ function render(ex) {
       const r = R && R.ok ? R.emitters.find(e => e.id === it.id) : null, col = r ? ST[r.st] : '#9aa7b2', sp = C.EMITTERS[it.em] || {};
       const mark = sp.pat === 'mist' ? '<circle cx="-3" cy="-3" r="1" fill="#fff"/><circle cx="3" cy="-2" r="1" fill="#fff"/><circle cy="3" r="1" fill="#fff"/>' : sp.pat === 'drip' || sp.pat === 'dripline' || sp.pat === 'bubbler' ? '<path d="M0 -3C2 0 2 2 0 3C-2 2 -2 0 0 -3Z" fill="#fff"/>' : '<path d="M-3 0H3M0 -3V3" stroke="#fff" stroke-width="1.4"/>';
       const rr = sp.inline ? 3 : 5.5;
-      g += `<g ${px([it.x, it.y])} data-t="item" data-id="${it.id}" class="it${isSel('item', it.id) ? ' sel' : ''}"><circle r="${rr + 3}" fill="transparent"/><circle r="${rr}" fill="${col}" stroke="#fff" stroke-width="1.2"/>${sp.inline ? '' : mark}${opt.L.labels && r && s > 55 && !sp.inline ? `<text x="7" y="-6" class="t">${fm(r.Pe / BAR, 2)}</text>` : ''}</g>`;
+      g += `<g ${px([it.x, it.y])} data-t="item" data-id="${it.id}" class="it${isSel('item', it.id) ? ' sel' : ''}${gh('item', it)}"><circle r="${rr + 3}" fill="transparent"/><circle r="${rr}" fill="${col}" stroke="#fff" stroke-width="1.2"/>${sp.inline ? '' : mark}${opt.L.labels && r && s > 55 && !sp.inline && vis('item', it) ? `<text x="7" y="-6" class="t">${fm(r.Pe / BAR, 2)}</text>` : ''}</g>`;
     } else {
       const f = ICON[it.kind] || (() => '<circle r="6" fill="#999"/>');
-      g += `<g ${px([it.x, it.y])} data-t="item" data-id="${it.id}" class="it${isSel('item', it.id) ? ' sel' : ''}"><circle r="15" fill="transparent"/>${f(it)}${opt.L.labels && (s >= 90 || isSel('item', it.id) || ['source', 'pump', 'timer'].includes(it.kind)) ? `<text y="24" text-anchor="middle" class="t">${esc(it.label || itemLabel(it))}</text>` : ''}</g>`;
+      g += `<g ${px([it.x, it.y])} data-t="item" data-id="${it.id}" class="it${isSel('item', it.id) ? ' sel' : ''}${gh('item', it)}"><circle r="15" fill="transparent"/>${f(it)}${opt.L.labels && vis('item', it) && (s >= 90 || isSel('item', it.id) || ['source', 'pump', 'timer'].includes(it.kind)) ? `<text y="24" text-anchor="middle" class="t">${esc(it.label || itemLabel(it))}</text>` : ''}</g>`;
     }
   }
   if (opt.L.items && G) {
@@ -297,24 +335,56 @@ function render(ex) {
   for (const n of doc.notes) g += `<g ${px([n.x, n.y])} data-t="note" data-id="${n.id}" class="note${isSel('note', n.id) ? ' sel' : ''}"><text>${esc(n.text)}</text></g>`;
   // tay nắm đỉnh
   if (sel && ['pipe', 'wall', 'area'].includes(sel.t)) {
-    const o = find(sel); if (o) o.pts.forEach((p, i) => { g += `<rect data-t="vx" data-id="${o.id}" data-vi="${i}" x="${p[0] - 4.5 * k}" y="${p[1] - 4.5 * k}" width="${9 * k}" height="${9 * k}" class="hdl${sel.vi === i ? ' on' : ''}"/>`; });
+    const o = find(sel); if (o) (sel.t === 'area' ? SH.handles(o) : o.pts).forEach((p, i) => { g += `<rect data-t="vx" data-id="${o.id}" data-vi="${i}" x="${p[0] - 4.5 * k}" y="${p[1] - 4.5 * k}" width="${9 * k}" height="${9 * k}" class="hdl${sel.vi === i ? ' on' : ''}"/>`; });
   }
   if (sel && sel.t === 'node') g += `<g ${px([sel.x, sel.y])}><circle r="10" class="nodesel"/></g>`;
   // nét đang vẽ
   if (draft && draft.pts) {
     const pts = draft.pts.concat(snapR ? [snapR.p] : []);
-    if (draft.kind === 'rect') { const [a] = draft.pts, b = snapR ? snapR.p : a; g += `<rect x="${Math.min(a[0], b[0])}" y="${Math.min(a[1], b[1])}" width="${Math.abs(b[0] - a[0])}" height="${Math.abs(b[1] - a[1])}" class="draft" vector-effect="non-scaling-stroke"/>`; }
+    const b = snapR ? snapR.p : draft.pts[draft.pts.length - 1], dp = d => `<path d="${d}" class="draft" vector-effect="non-scaling-stroke"/>`;
+    const pv = draftShape(b);
+    if (draft.kind === 'rect') { const [a] = draft.pts; g += `<rect x="${Math.min(a[0], b[0])}" y="${Math.min(a[1], b[1])}" width="${Math.abs(b[0] - a[0])}" height="${Math.abs(b[1] - a[1])}" class="draft" vector-effect="non-scaling-stroke"/>`; }
+    else if (pv) { g += dp(ring(pv.pts)); if (draft.kind === 'strip' || draft.kind === 'spline') g += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="draft thin" vector-effect="non-scaling-stroke"/>`; }
+    else if (draft.kind === 'free') g += `<polyline points="${draft.pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="draft" vector-effect="non-scaling-stroke"/>`;
     else g += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="draft" vector-effect="non-scaling-stroke"/>`;
   }
   if (snapR && tool !== 'select' && tool !== 'pan') {
     const p = snapR.p, sh = snapR.kind === 'lưới' || !snapR.kind ? '<path d="M-5 0H5M0 -5V5" stroke="#0a62b5" stroke-width="1.5"/>' : /tường/.test(snapR.kind) ? '<path d="M-6 5L0 -6L6 5Z" fill="none" stroke="#d4541b" stroke-width="2"/>' : /trên ống/.test(snapR.kind) ? '<path d="M-5 -5L5 5M5 -5L-5 5" stroke="#d4541b" stroke-width="2"/>' : '<rect x="-5" y="-5" width="10" height="10" fill="none" stroke="#d4541b" stroke-width="2"/>';
     let lab = snapR.kind;
-    if (draft && draft.pts && draft.pts.length && draft.kind !== 'rect') { const a = draft.pts[draft.pts.length - 1]; lab += ` · ${fm(Math.hypot(p[0] - a[0], p[1] - a[1]), 2)} m`; }
+    if (draft && draft.pts && draft.pts.length && draft.kind !== 'rect') { const a = draft.pts[draft.kind === 'circle' || draft.kind === 'ring' || draft.kind === 'sector' ? 0 : draft.pts.length - 1]; lab += ` · ${draft.kind === 'circle' || draft.kind === 'ring' || draft.kind === 'sector' ? 'R ' : ''}${fm(Math.hypot(p[0] - a[0], p[1] - a[1]), 2)} m`; }
+    if (draft && draft.kind === 'sector' && draft.pts.length === 2) { const a = draft.pts[0], d0 = Math.atan2(draft.pts[1][1] - a[1], draft.pts[1][0] - a[0]), d1 = Math.atan2(p[1] - a[1], p[0] - a[0]); let sp = (d1 - d0) * 180 / Math.PI; while (sp <= 0) sp += 360; lab = `góc ${fm(sp, 0)}°`; }
     g += `<g ${px(p)}>${sh}<text x="9" y="-8" class="t snapt">${esc(lab)}</text></g>`;
   }
   if (ex) return g + '</g>';
   svg.innerHTML = g + '</g>';
   } finally { if (ex) { sel = sel0; draft = draft0; snapR = snap0; } }
+}
+// hình đang vẽ (xem trước) theo vị trí con trỏ b
+function draftShape(b) {
+  if (!draft || !draft.pts || !draft.pts.length) return null;
+  const P0 = draft.pts, a = P0[0], k = draft.kind, d = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = q => Math.atan2(q[1] - a[1], q[0] - a[0]) * 180 / Math.PI;
+  let shape = null;
+  if (k === 'circle' || k === 'ring') { if (d < 0.02) return null; shape = { t: 'circle', c: [a[0], a[1]], r: +d.toFixed(3) }; if (k === 'ring') shape.ri = +(d * 0.6).toFixed(3); }
+  else if (k === 'sector') {
+    if (P0.length === 1) { if (d < 0.02) return null; shape = { t: 'circle', c: [a[0], a[1]], r: +d.toFixed(3) }; }
+    else { const r = Math.hypot(P0[1][0] - a[0], P0[1][1] - a[1]), a0 = ang(P0[1]); let a1 = ang(b); while (a1 <= a0 + 1) a1 += 360; shape = { t: 'circle', c: [a[0], a[1]], r: +r.toFixed(3), a0: +a0.toFixed(2), a1: +a1.toFixed(2) }; }
+  } else if (k === 'ellipse') { const rx = Math.abs(b[0] - a[0]) / 2, ry = Math.abs(b[1] - a[1]) / 2; if (rx < 0.02 || ry < 0.02) return null; shape = { t: 'ellipse', c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], rx: +rx.toFixed(3), ry: +ry.toFixed(3), rot: 0 }; }
+  else if (k === 'spline') { const c = P0.concat([b]); if (c.length < 3) return null; shape = { t: 'spline', ctrl: c.map(p => [p[0], p[1]]) }; }
+  else if (k === 'strip') { const c = P0.concat([b]); if (c.length < 2) return null; shape = { t: 'strip', path: c.map(p => [p[0], p[1]]), w: opt.stripW, smooth: opt.stripSmooth }; }
+  else return null;
+  const pts = SH.gen(shape);
+  return pts && pts.length >= 3 ? { pts, shape } : null;
+}
+// tạo vùng (hoặc khoét lỗ vào vùng đang chọn)
+function addArea(pts, shape) {
+  if (!pts || pts.length < 3) return;
+  snapshot();
+  const host = draft && draft.hole ? doc.areas.find(a => a.id === draft.hole) : null;
+  if (host) { (host.holes = host.holes || []).push({ pts }); sel = { t: 'area', id: host.id }; opt.hole = false; bar(); toast('Đã khoét lỗ vào ' + (host.name || 'vùng')); return; }
+  const a = { id: nid('a'), name: 'Vùng ' + (doc.areas.length + 1), need: 5, pts };
+  if (shape) { a.shape = shape; SH.regen(a); }
+  const z = lvlZ(); if (z != null) a.z = z;
+  doc.areas.push(a); sel = { t: 'area', id: a.id };
 }
 function itemLabel(it) {
   if (it.kind === 'pump') return (C.PUMPS[it.pump] || { name: 'Bơm' }).name.replace(/^Bơm /, 'Bơm ');
@@ -325,7 +395,7 @@ function itemLabel(it) {
 }
 function find(s) {
   if (!s) return null;
-  const L = { pipe: doc.pipes, wall: doc.walls, area: doc.areas, item: doc.items, dim: doc.dims, note: doc.notes }[s.t];
+  const L = listOf(s.t);
   return L ? L.find(o => o.id === s.id) : null;
 }
 
@@ -343,9 +413,10 @@ function calc() {
     if (opt.zone !== 'all' && !zs.includes(opt.zone)) opt.zone = 'all';
     R = N.solve(G, opt.zone === 'all' ? null : new Set([opt.zone]));
     IRR = R.ok ? N.irrigation(G, R) : null;
+    PW = R.ok ? N.plantWater(G, R, doc.plants.map(c => Object.assign({}, c, { root: PL.val(c, 'root'), need: PL.val(c, 'need'), h: PL.top(c) }))) : [];
     BOM = N.bom(G, FITS);
   } catch (err) { console.error(err); }
-  render(); renderSide(); renderZoneSel(); renderBom();
+  render(); renderSide(); renderZoneSel(); renderLvlSel(); renderBom();
   document.dispatchEvent(new CustomEvent('plan:calc'));
 }
 
@@ -374,7 +445,7 @@ function propHTML() {
   const o = find(sel);
   if (sel && sel.t === 'node') return nodeHTML();
   if (!o) return `<p class="hint">Chọn một đối tượng để sửa. Kéo nền để di chuyển, cuộn chuột để phóng to.</p>
-   <h3>Phím tắt</h3><p class="hint">V chọn · H kéo · W tường · R phòng · A vùng tưới · P ống · E béc · D thiết bị · M đo · T ghi chú · Enter/nhấp đúp kết thúc · Esc hủy · Delete xóa · Ctrl+Z / Ctrl+Y · G bắt điểm · O thẳng góc (giữ Shift) · F vừa khung</p>
+   <h3>Phím tắt</h3><p class="hint">V chọn · H kéo · W tường · R phòng · A vùng tưới · C cây · P ống · E béc · D thiết bị · M đo · T ghi chú · Enter/nhấp đúp kết thúc · Esc hủy · Delete xóa · Ctrl+Z / Ctrl+Y · G bắt điểm · O thẳng góc (giữ Shift) · F vừa khung</p>
    <div class="g">${F('Tên bản vẽ', 'doc.name', doc.name, { type: 'text', w2: 1 })}${F('Dây nối béc tối đa', 'doc.maxLink', doc.maxLink == null ? 3 : doc.maxLink, { u: 'm' })}</div>`;
   let h = '<div class="g">';
   if (sel.t === 'pipe') {
@@ -384,18 +455,40 @@ function propHTML() {
     h += `<h3 class="w2">Rải béc dọc ống</h3>` + S('Loại béc', 'ar.em', opt.em, emOpts(), { w2: 1 }) + F('Khoảng cách', 'ar.sp', opt.arSp || 0.5, { u: 'm' }) + F('Lệch ngang (0 = trên ống)', 'ar.off', opt.arOff == null ? 0.3 : opt.arOff, { u: 'm' }) + F('Cách đầu ống', 'ar.st', opt.arSt || 0.3, { u: 'm' }) + F('Béc cao hơn ống', 'ar.dz', opt.arDz == null ? '' : opt.arDz, { u: 'm', ph: 'theo béc' });
     h += `<div class="w2 btns"><button type="button" data-cmd="array" class="pri">Rải béc</button><button type="button" data-cmd="reverse">Đảo chiều</button></div>`;
   } else if (sel.t === 'item') h += itemHTML(o);
-  else if (sel.t === 'wall') h += F('Dày', 't', o.t, { u: 'm' }) + F('Cao', 'h', o.h, { u: 'm' });
+  else if (sel.t === 'wall') h += F('Dày', 't', o.t, { u: 'm' }) + F('Cao', 'h', o.h, { u: 'm' }) + F('Cao độ chân tường', 'z', o.z == null ? 0 : o.z, { u: 'm' });
+  else if (sel.t === 'plant') h += plantHTML(o);
   else if (sel.t === 'area') {
-    const ir = IRR && IRR.areas.find(x => x.id === o.id);
+    const ir = IRR && IRR.areas.find(x => x.id === o.id), sh = o.shape || {};
     h += F('Tên vùng', 'name', o.name, { type: 'text', w2: 1 }) + S('Loại cây', 'plant', o.plant || '', [['', 'Chọn…'], ...C.NEEDS.map(n => [n.name, n.name])]) + F('Nhu cầu', 'need', o.need, { u: 'mm/ng' });
-    h += `<p class="hint w2">Diện tích ${fm(N.polyArea(o.pts), 2)} m²${ir ? ` · ${ir.n} béc · cường độ ${fm(ir.rate, 1)} mm/h${ir.minutes ? ` · cần <b>${fm(ir.minutes, 0)} phút</b>/ngày` : ''}` : ''}.</p>`;
+    h += F('Cao độ mặt vùng', 'z', o.z == null ? '' : o.z, { u: 'm', ph: 'nền' }) + S('Cây minh họa 3D', 'fill', o.fill === false ? '0' : '1', [['1', 'Tự rải'], ['0', 'Không rải']]);
+    h += `<h3 class="w2">Hình: ${esc(SH.kindName(o))}</h3>`;
+    if (sh.t === 'circle') h += F('Bán kính', 'sh.r', sh.r, { u: 'm' }) + F('Bán kính trong', 'sh.ri', sh.ri || 0, { u: 'm' }) + F('Góc bắt đầu', 'sh.a0', sh.a0 || 0, { u: '°' }) + F('Góc kết thúc', 'sh.a1', sh.a1 == null ? 360 : sh.a1, { u: '°' }) + `<p class="hint w2">Góc 0–360° là tròn đủ; bán kính trong &gt; 0 thành vành khuyên (bồn quanh gốc cây, quanh hồ). Kéo tay nắm để đổi tâm, bán kính, góc.</p>`;
+    else if (sh.t === 'ellipse') h += F('Bán trục 1', 'sh.rx', sh.rx, { u: 'm' }) + F('Bán trục 2', 'sh.ry', sh.ry, { u: 'm' }) + F('Xoay', 'sh.rot', sh.rot || 0, { u: '°' });
+    else if (sh.t === 'strip') h += F('Bề rộng dải', 'sh.w', sh.w, { u: 'm' }) + S('Tuyến', 'sh.smooth', sh.smooth ? '1' : '0', [['1', 'Uốn cong trơn'], ['0', 'Gấp khúc']]) + `<p class="hint w2">Kéo các đỉnh tuyến để uốn dải; chọn đỉnh rồi “Xóa đỉnh”.</p>`;
+    else if (sh.t === 'spline') h += `<p class="hint w2">Đường cong đi qua ${sh.ctrl.length} điểm điều khiển. Kéo điểm để uốn, chọn điểm rồi “Xóa đỉnh”, hoặc “Chèn điểm” để thêm.</p>`;
+    h += `<div class="w2 btns">${!o.shape ? `<button type="button" data-cmd="smooth">Bo cong các cạnh</button>` : `<button type="button" data-cmd="unshape">Chuyển về đa giác</button>`}${!o.shape || sh.t === 'spline' || sh.t === 'strip' ? `<button type="button" data-cmd="insvx">Chèn điểm</button>` : ''}<button type="button" data-cmd="holeOn">Khoét lỗ…</button></div>`;
+    const uh = (o.holes || []).map((x, i) => [x, i]).filter(([x]) => !x.auto);
+    if (uh.length) h += `<p class="hint w2">${uh.length} lỗ khoét (lối đi, hồ, gốc cây không tưới): ${uh.map(([x, i], k) => `<button type="button" data-cmd="delhole" data-i="${i}">Bỏ lỗ ${k + 1} (${fm(N.polyArea(x.pts), 2)} m²)</button>`).join(' ')}</p>`;
+    h += `<p class="hint w2">Diện tích ${fm(SH.areaOf(o), 2)} m²${ir ? ` · ${ir.n} béc · cường độ ${fm(ir.rate, 1)} mm/h${ir.minutes ? ` · cần <b>${fm(ir.minutes, 0)} phút</b>/ngày` : ''}` : ''}.</p>`;
     const plant = (o.plant || o.name || '').split(/[ ,]/)[0];
     const sug = plant ? C.emittersForPlant(o.plant || '').slice(0, 4) : [];
     if (sug.length) h += `<p class="hint w2">Béc gợi ý: ${sug.map(e => esc(e.name)).join('; ')}.</p>`;
   } else if (sel.t === 'dim') h += F('Khoảng lệch', 'off', o.off, { u: 'm' });
   else if (sel.t === 'note') h += F('Nội dung', 'text', o.text, { type: 'text', w2: 1 });
-  if (sel.vi != null && o.pts) { const p = o.pts[sel.vi]; h += `<h3 class="w2">Đỉnh ${sel.vi + 1}</h3>` + F('x', 'vx', p[0], { u: 'm' }) + F('y', 'vy', p[1], { u: 'm' }) + (sel.t === 'pipe' ? F('Cao độ z', 'vz', p[2], { u: 'm' }) + `<div class="w2 btns"><button type="button" data-cmd="riser">Thêm ống đứng tại đỉnh</button><button type="button" data-cmd="delvx">Xóa đỉnh</button></div>` : `<div class="w2"><button type="button" data-cmd="delvx">Xóa đỉnh</button></div>`); }
+  if (sel.vi != null && o.pts) { const p = (sel.t === 'area' ? SH.handles(o) : o.pts)[sel.vi] || [0, 0]; h += `<h3 class="w2">Đỉnh ${sel.vi + 1}</h3>` + F('x', 'vx', p[0], { u: 'm' }) + F('y', 'vy', p[1], { u: 'm' }) + (sel.t === 'pipe' ? F('Cao độ z', 'vz', p[2], { u: 'm' }) + `<div class="w2 btns"><button type="button" data-cmd="riser">Thêm ống đứng tại đỉnh</button><button type="button" data-cmd="delvx">Xóa đỉnh</button></div>` : `<div class="w2"><button type="button" data-cmd="delvx">Xóa đỉnh</button></div>`); }
   return h + `</div><div class="btns"><button type="button" data-cmd="del">Xóa</button><button type="button" data-cmd="dup">Nhân bản</button></div>`;
+}
+const plantOpts = () => PL.GROUPS.map(g => ({ g, o: Object.values(PL.PLANTS).filter(p => p.group === g).map(p => [p.key, p.name]) }));
+function plantHTML(o) {
+  const sp = PL.spec(o), w = PW.find(x => x.id === o.id);
+  let h = S('Loại cây', 'sp', o.sp, plantOpts(), { w2: 1 }) + F('Tên riêng', 'name', o.name || '', { type: 'text', w2: 1, ph: sp.name.split(/[(,–]/)[0].trim() });
+  h += F('Đường kính tán', 'd', PL.val(o, 'd'), { u: 'm' }) + F('Cao', 'h', PL.val(o, 'h'), { u: 'm' }) + F('Vùng rễ cần tưới (bán kính)', 'root', PL.val(o, 'root'), { u: 'm' }) + F('Nước mỗi ngày', 'need', PL.val(o, 'need'), { u: 'L/ng' }) + F('Cao độ đặt (mặt sàn, mặt đất)', 'z', o.z || 0, { u: 'm' });
+  if (sp.form === 'hanging') h += F('Treo cao trên sàn', 'hang', o.hang == null ? sp.hang || 2 : o.hang, { u: 'm' });
+  if (w) h += `<p class="hint w2 ${w.Lh > 0 ? '' : 'bad'}">${w.Lh > 0 ? `Nhận ${fm(w.Lh, 1)} L/h từ ${w.n} béc → đủ ${fm(w.need, 1)} L sau <b>${fm(w.minutes, 0)} phút</b>.` : 'Chưa có béc nào tưới tới vùng rễ cây này (hoặc khu đang tắt).'}</p>`;
+  const sug = (sp.em || []).filter(k => C.EMITTERS[k]);
+  h += `<p class="hint w2">Gợi ý: ${sug.map(k => esc(C.EMITTERS[k].name)).join('; ')}${sp.per > 1 ? ` · ${sp.per} béc mỗi cây` : ''}${sp.note ? ' · ' + esc(sp.note) : ''}.</p>`;
+  if (sug.length) h += `<div class="w2 btns">${S('', 'pem', opt.pem && sug.includes(opt.pem) ? opt.pem : sug[0], sug.map(k => [k, C.EMITTERS[k].name]))}<button type="button" data-cmd="plantEm" class="pri">Đặt béc gợi ý cho cây</button></div>`;
+  return h;
 }
 function itemHTML(o) {
   let h = '';
@@ -471,6 +564,12 @@ function renderZoneSel() {
   el.innerHTML = `<option value="all">Tất cả khu cùng lúc</option>` + G.zones.map(z => `<option value="${esc(z)}"${opt.zone === z ? ' selected' : ''}>Chỉ khu ${esc(z)}</option>`).join('');
   el.value = opt.zone;
 }
+function renderLvlSel() {
+  const el = $('#cadLvl'); if (!el) return;
+  const L = levels(); lvlRange();
+  el.innerHTML = `<option value="">${L.length ? 'Mọi tầng' : 'Một tầng (chưa khai báo tầng)'}</option>` + L.map(l => `<option value="${esc(l.id)}">${esc(l.name)} · ${l.z >= 0 ? '+' : ''}${fm(l.z, 2)} m</option>`).join('');
+  el.value = opt.lvlId;
+}
 function renderBom() {
   const el = $('#cadBom'); if (!el || !BOM) return;
   el.innerHTML = `<thead><tr><th>Nhóm</th><th>Vật tư</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>${BOM.list.map(r => `<tr><td>${esc(r.group)}</td><td>${esc(r.name)}</td><td>${r.qty} ${esc(r.unit)}</td><td>${r.price ? fm(r.price, 0) : '–'}</td><td>${r.total ? fm(r.total, 0) : '–'}</td></tr>`).join('')}<tr class="tot"><td></td><td>Tổng tham khảo</td><td></td><td></td><td>${fm(BOM.total, 0)} đ</td></tr></tbody>`;
@@ -483,8 +582,27 @@ side.addEventListener('click', e => {
   if (b.dataset.fit != null) { snapshot(); const key = Math.round(sel.x * 50) + ',' + Math.round(sel.y * 50); if (b.dataset.fit) doc.fits[key] = b.dataset.fit; else delete doc.fits[key]; changed(); return; }
   const c = b.dataset.cmd, o = find(sel); if (!c) return;
   if (c === 'del') { del(); return; }
-  if (c === 'dup' && o) { snapshot(); const n = JSON.parse(JSON.stringify(o)); n.id = nid(sel.t[0]); if (n.pts) n.pts = n.pts.map(p => [p[0] + 0.5, p[1] + 0.5].concat(p.length > 2 ? [p[2]] : [])); else if (n.a) { n.a = [n.a[0] + 0.5, n.a[1] + 0.5]; n.b = [n.b[0] + 0.5, n.b[1] + 0.5]; } else { n.x += 0.5; n.y += 0.5; } listOf(sel.t).push(n); sel = { t: sel.t, id: n.id }; changed(); }
+  if (c === 'dup' && o) { snapshot(); const n = JSON.parse(JSON.stringify(o)); n.id = nid(sel.t[0]); if (sel.t === 'area') SH.moveArea(n, o, 0.5, 0.5); else if (n.pts) n.pts = n.pts.map(p => [p[0] + 0.5, p[1] + 0.5].concat(p.length > 2 ? [p[2]] : [])); else if (n.a) { n.a = [n.a[0] + 0.5, n.a[1] + 0.5]; n.b = [n.b[0] + 0.5, n.b[1] + 0.5]; } else { n.x += 0.5; n.y += 0.5; } listOf(sel.t).push(n); sel = { t: sel.t, id: n.id }; changed(); }
   if (c === 'reverse' && o) { snapshot(); o.pts.reverse(); changed(); }
+  if (c === 'smooth' && o) { snapshot(); o.shape = { t: 'spline', ctrl: o.pts.map(p => [p[0], p[1]]) }; SH.regen(o); sel.vi = null; changed(); }
+  if (c === 'unshape' && o) { snapshot(); o.pts = SH.simplify(o.pts, 0.01); delete o.shape; (o.holes || []).forEach(x => { delete x.auto; }); sel.vi = null; changed(); }
+  if (c === 'insvx' && o) {
+    snapshot();
+    const L = SH.editPts(o) || o.pts, i = sel.vi != null ? sel.vi : L.length - 1, j = (i + 1) % L.length, closed = !(o.shape && o.shape.t === 'strip');
+    const a = L[i], b = closed || j > i ? L[j] : [a[0] + 0.5, a[1]];
+    L.splice(i + 1, 0, [+((a[0] + b[0]) / 2).toFixed(3), +((a[1] + b[1]) / 2).toFixed(3)]);
+    if (o.shape) SH.regen(o); sel.vi = i + 1; changed();
+  }
+  if (c === 'holeOn' && o) { opt.ashape = opt.ashape === 'rect' ? 'rect' : opt.ashape; opt.hole = true; const keep = sel; setTool('area'); sel = keep; toast('Vẽ hình lỗ khoét bên trong vùng (lối đi, hồ, gốc cây)'); render(); }
+  if (c === 'delhole' && o) { snapshot(); o.holes.splice(+b.dataset.i, 1); changed(); }
+  if (c === 'plantEm' && o) {
+    snapshot();
+    const k = opt.pem && C.EMITTERS[opt.pem] ? opt.pem : (PL.spec(o).em || []).find(x => C.EMITTERS[x]) || 'pc4', e = C.EMITTERS[k], sp = PL.spec(o);
+    const n = Math.max(1, sp.per || 1), rr = Math.max(0.05, PL.val(o, 'root') * 0.6), list = [];
+    const zEm = (+o.z || 0) + (sp.form === 'hanging' ? (o.hang == null ? sp.hang || 2 : +o.hang) + 0.1 : sp.pot ? Math.min(0.45, PL.val(o, 'h') * 0.4) : 0) + (e.pat === 'mist' || e.pat === 'spray' ? (e.h || 0.3) : e.inline ? 0 : 0.05);
+    for (let i = 0; i < n; i++) { const t = i / n * 2 * Math.PI, d = n === 1 ? 0 : rr; list.push(E(k, o.x + d * Math.cos(t), o.y + d * Math.sin(t), +zEm.toFixed(3), sp.need ? { need: +(PL.val(o, 'need') / n).toFixed(2) } : {})); }
+    doc.items.push(...list); toast(`Đã đặt ${list.length} ${e.name}; nối vào ống gần nhất (≤ ${fm(doc.maxLink == null ? 3 : doc.maxLink, 1)} m)`); changed();
+  }
   if (c === 'array' && o) {
     snapshot();
     const e = C.EMITTERS[opt.em] || C.EMITTERS.pc4, off = opt.arOff == null ? 0.3 : +opt.arOff, dz = opt.arDz === '' || opt.arDz == null ? (e.h || 0) : +opt.arDz;
@@ -492,7 +610,7 @@ side.addEventListener('click', e => {
     doc.items.push(...list); toast(`Đã rải ${list.length} béc`); changed();
   }
   if (c === 'riser' && o && sel.vi != null) { snapshot(); const p = o.pts[sel.vi], nz = +((p[2] || 0) + 1).toFixed(2); o.pts.splice(sel.vi + 1, 0, [p[0], p[1], nz]); for (let i = sel.vi + 2; i < o.pts.length; i++) o.pts[i][2] = nz; sel.vi++; toast('Đã thêm ống đứng; sửa cao độ z của đỉnh trên'); changed(); }
-  if (c === 'delvx' && o && o.pts.length > 2) { snapshot(); o.pts.splice(sel.vi, 1); sel.vi = null; changed(); }
+  if (c === 'delvx' && o) { const L = sel.t === 'area' ? SH.editPts(o) : o.pts; if (L && L.length > (sel.t === 'area' && !(o.shape && o.shape.t === 'strip') ? 3 : 2)) { snapshot(); L.splice(sel.vi, 1); if (o.shape) SH.regen(o); sel.vi = null; changed(); } }
 });
 let lastSnapT = 0;
 side.addEventListener('input', e => {
@@ -500,28 +618,35 @@ side.addEventListener('input', e => {
   const v = el.type === 'number' ? (el.value === '' ? null : parseFloat(el.value)) : el.value;
   if (Date.now() - lastSnapT > 1200) { snapshot(); lastSnapT = Date.now(); }
   if (f.startsWith('doc.')) { doc[f.slice(4)] = v; changed(); return; }
+  if (f === 'pem') { opt.pem = v; return; }
   if (f.startsWith('ar.')) { const k = { 'ar.em': 'em', 'ar.sp': 'arSp', 'ar.off': 'arOff', 'ar.st': 'arSt', 'ar.dz': 'arDz' }[f]; opt[k] = v; if (k === 'em') $('#cadEm').value = v; return; }
   const o = find(sel); if (!o) return;
   if (f === 'zall') { if (v != null) o.pts.forEach(p => { p[2] = v; }); }
+  else if (sel.t === 'area' && (f === 'vx' || f === 'vy')) { if (v != null) { const p = SH.handles(o)[sel.vi]; if (p) { p[f === 'vx' ? 0 : 1] = v; SH.setHandle(o, sel.vi, p); } } }
   else if (f === 'vx' || f === 'vy' || f === 'vz') { if (v != null) o.pts[sel.vi][{ vx: 0, vy: 1, vz: 2 }[f]] = v; }
+  else if (f.startsWith('sh.') && o.shape) { const k = f.slice(3); o.shape[k] = k === 'smooth' ? v === '1' : v == null ? (k === 'ri' || k === 'a0' || k === 'rot' ? 0 : o.shape[k]) : v; if (k === 'a1' && o.shape.a1 <= (o.shape.a0 || 0)) o.shape.a1 = (o.shape.a0 || 0) + 360; SH.regen(o); }
+  else if (f === 'fill') { if (v === '0') o.fill = false; else delete o.fill; }
+  else if (sel.t === 'plant' && f === 'sp') { const sp = PL.PLANTS[v]; o.sp = v; if (sp) Object.assign(o, { d: sp.d, h: sp.h, need: sp.need, root: sp.root }); delete o.hang; }
+  else if (sel.t === 'area' && f === 'z' && v == null) delete o.z;
   else if (f === 'plant') { o.plant = v; const n = C.NEEDS.find(x => x.name === v); if (n && n.u === 'mm') o.need = n.v; }
   else o[f] = v;
   if (el.tagName === 'SELECT') changed(); else { render(); clearTimeout(tCalc); tCalc = setTimeout(() => { calc(); }, 300); }
 });
-const listOf = t => ({ pipe: doc.pipes, wall: doc.walls, area: doc.areas, item: doc.items, dim: doc.dims, note: doc.notes }[t]);
+const listOf = t => ({ pipe: doc.pipes, wall: doc.walls, area: doc.areas, item: doc.items, dim: doc.dims, note: doc.notes, plant: doc.plants }[t]);
 function del() {
   if (!sel) return;
   snapshot();
   if (sel.t === 'node') { sel = null; changed(); return; }
   const o = find(sel);
-  if (o && sel.vi != null && o.pts && o.pts.length > 2) o.pts.splice(sel.vi, 1);
+  const EL = o && sel.vi != null ? (sel.t === 'area' ? SH.editPts(o) : o.pts) : null;
+  if (EL && EL.length > 2) { EL.splice(sel.vi, 1); if (o.shape) SH.regen(o); }
   else { const L = listOf(sel.t); const i = L.findIndex(x => x.id === sel.id); if (i >= 0) L.splice(i, 1); }
   sel = null; changed();
 }
 
 /* ---------- Chuột / chạm ---------- */
 const ptrs = new Map();
-let pinch = null, moved = false;
+let pinch = null, moved = false, lastDown = null;
 svg.addEventListener('pointerdown', e => {
   svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = false;
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: view.s, tx: view.tx, ty: view.ty, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; drag = null; return; }
@@ -542,8 +667,28 @@ svg.addEventListener('pointerdown', e => {
     drag = { pan: true, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, desel: true }; return;
   }
   const sp = snap(w, draft && draft.pts ? draft.pts[draft.pts.length - 1] : null); snapR = sp;
+  if (tool === 'area' && opt.ashape !== 'poly' && opt.ashape !== 'spline' && opt.ashape !== 'strip') {
+    const hole = opt.hole && sel && sel.t === 'area' ? sel.id : null;
+    if (opt.ashape === 'rect' || opt.ashape === 'ellipse') { draft = { kind: opt.ashape === 'rect' ? 'rect' : 'ellipse', tool: 'arect', pts: [sp.p], hole }; drag = { rect: true }; return; }
+    if (opt.ashape === 'circle' || opt.ashape === 'ring') { draft = { kind: opt.ashape, pts: [sp.p], hole }; drag = { rect: true }; return; }
+    if (opt.ashape === 'free') { draft = { kind: 'free', pts: [w.slice()], hole }; drag = { free: true }; return; }
+    if (opt.ashape === 'sector') {
+      if (!draft || draft.kind !== 'sector') draft = { kind: 'sector', pts: [], hole };
+      draft.pts.push(sp.p);
+      if (draft.pts.length === 3) { const pv = draftShape(sp.p); if (pv) addArea(pv.pts, pv.shape); draft = null; changed(); return; }
+      render(); return;
+    }
+  }
+  if (tool === 'plant') {
+    snapshot(); const c = PLANT(opt.plant, sp.p[0], sp.p[1], +opt.base || 0);
+    doc.plants.push(c); sel = { t: 'plant', id: c.id }; sideTab = 'prop'; changed(); return;
+  }
   if (tool === 'wall' || tool === 'pipe' || tool === 'area') {
-    if (!draft) draft = { kind: tool, pts: [], zs: [] };
+    // nhấp đúp tự nhận: bản vẽ dựng lại sau mỗi lần nhấp nên sự kiện dblclick của trình duyệt có thể không tới
+    const now = performance.now(), dbl = draft && lastDown && now - lastDown.t < 420 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 7;
+    lastDown = { t: now, x: e.clientX, y: e.clientY };
+    if (dbl) { lastDown = null; finish(); return; }
+    if (!draft) draft = { kind: tool === 'area' && opt.ashape !== 'poly' ? opt.ashape : tool, pts: [], zs: [], hole: tool === 'area' && opt.hole && sel && sel.t === 'area' ? sel.id : null };
     const last = draft.pts[draft.pts.length - 1];
     if (!last || Math.hypot(last[0] - sp.p[0], last[1] - sp.p[1]) > 1e-4) { draft.pts.push(sp.p); draft.zs.push(sp.z); }
     render(); return;
@@ -578,29 +723,40 @@ svg.addEventListener('pointermove', e => {
   }
   const w = toW(e); cursor = w;
   if (drag && drag.pan) { if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) moved = true; view.tx = drag.tx + e.clientX - drag.x; view.ty = drag.ty + e.clientY - drag.y; render(); return; }
-  if (drag && drag.vx) { const sp = snap(w); drag.o.pts[drag.i][0] = sp.p[0]; drag.o.pts[drag.i][1] = sp.p[1]; moved = true; render(); return; }
+  if (drag && drag.free) { const l = draft.pts[draft.pts.length - 1]; if (Math.hypot(w[0] - l[0], w[1] - l[1]) * view.s > 4) draft.pts.push(w.slice()); render(); return; }
+  if (drag && drag.vx) { const sp = snap(w); if (sel.t === 'area') SH.setHandle(drag.o, drag.i, sp.p); else { drag.o.pts[drag.i][0] = sp.p[0]; drag.o.pts[drag.i][1] = sp.p[1]; } moved = true; render(); return; }
   if (drag && drag.move) {
     const o = find(sel), sp = snap(w), d = [sp.p[0] - drag.start[0], sp.p[1] - drag.start[1]], g0 = drag.orig;
     if (Math.hypot(d[0], d[1]) > 1e-6) moved = true;
-    if (o.pts) o.pts = g0.pts.map(p => [+(p[0] + d[0]).toFixed(3), +(p[1] + d[1]).toFixed(3)].concat(p.length > 2 ? [p[2]] : []));
+    if (sel.t === 'area') SH.moveArea(o, g0, d[0], d[1]);
+    else if (o.pts) o.pts = g0.pts.map(p => [+(p[0] + d[0]).toFixed(3), +(p[1] + d[1]).toFixed(3)].concat(p.length > 2 ? [p[2]] : []));
     else if (o.a) { o.a = [g0.a[0] + d[0], g0.a[1] + d[1]]; o.b = [g0.b[0] + d[0], g0.b[1] + d[1]]; }
     else if (sel.t === 'item') { const s2 = snap(w); o.x = s2.p[0]; o.y = s2.p[1]; }
     else { o.x = +(g0.x + d[0]).toFixed(3); o.y = +(g0.y + d[1]).toFixed(3); }
     render(); return;
   }
-  snapR = tool === 'select' || tool === 'pan' ? null : snap(w, draft && draft.pts && draft.kind !== 'rect' ? draft.pts[draft.pts.length - 1] : draft && draft.kind === 'rect' ? null : null);
-  if (draft && draft.kind === 'rect') snapR = snap(w);
+  snapR = tool === 'select' || tool === 'pan' ? null : snap(w, draft && draft.pts && !['rect', 'ellipse', 'circle', 'ring', 'sector'].includes(draft.kind) ? draft.pts[draft.pts.length - 1] : null);
   render(); status();
 });
 svg.addEventListener('pointerup', e => {
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+  if (drag && drag.free && draft) {
+    const tol = Math.max(0.02, 3 / view.s), pts = SH.simplify(draft.pts, tol);
+    if (pts.length >= 3 && N.polyArea(pts) > 0.01) { const ctrl = pts.length > 40 ? SH.simplify(pts, tol * 2) : pts; const shape = { t: 'spline', ctrl: ctrl.map(p => [+p[0].toFixed(3), +p[1].toFixed(3)]) }; addArea(SH.gen(shape), shape); }
+    draft = null; drag = null; changed(); return;
+  }
+  if (drag && drag.rect && draft && draft.kind !== 'rect') {
+    const pv = draftShape(snapR ? snapR.p : draft.pts[0]);
+    if (pv) { addArea(pv.pts, pv.shape); draft = null; drag = null; changed(); return; }
+    draft = null;
+  }
   if (drag && drag.rect && draft) {
     const a = draft.pts[0], b = snapR ? snapR.p : a;
     if (Math.abs(b[0] - a[0]) > 0.05 && Math.abs(b[1] - a[1]) > 0.05) {
       snapshot();
       const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]);
-      if (draft.tool === 'room') doc.walls.push({ id: nid('w'), pts: rect(x, y, w, h), t: opt.wallT, h: opt.wallH });
-      else { const ar = { id: nid('a'), name: 'Vùng ' + (doc.areas.length + 1), need: 5, pts: poly(x, y, w, h) }; doc.areas.push(ar); sel = { t: 'area', id: ar.id }; }
+      if (draft.tool === 'room') doc.walls.push({ id: nid('w'), pts: rect(x, y, w, h), t: opt.wallT, h: opt.wallH, z: lvlZ() });
+      else { undoS.pop(); addArea(poly(x, y, w, h)); }
       draft = null; drag = null; changed(); return;
     }
     draft = null;
@@ -619,8 +775,10 @@ svg.addEventListener('wheel', e => {
 function finish() {
   if (!draft || !draft.pts) return;
   const pts = draft.pts.filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-4);
-  if (draft.kind === 'wall' && pts.length >= 2) { snapshot(); doc.walls.push({ id: nid('w'), pts, t: opt.wallT, h: opt.wallH }); }
-  if (draft.kind === 'area' && pts.length >= 3) { snapshot(); const a = { id: nid('a'), name: 'Vùng ' + (doc.areas.length + 1), need: 5, pts }; doc.areas.push(a); sel = { t: 'area', id: a.id }; }
+  if (draft.kind === 'wall' && pts.length >= 2) { snapshot(); doc.walls.push({ id: nid('w'), pts, t: opt.wallT, h: opt.wallH, z: lvlZ() }); }
+  if (draft.kind === 'area' && pts.length >= 3) addArea(pts);
+  if (draft.kind === 'spline' && pts.length >= 3) { const shape = { t: 'spline', ctrl: pts.map(p => [p[0], p[1]]) }; addArea(SH.gen(shape), shape); }
+  if (draft.kind === 'strip' && pts.length >= 2) { const shape = { t: 'strip', path: pts.map(p => [p[0], p[1]]), w: opt.stripW, smooth: opt.stripSmooth }; addArea(SH.gen(shape), shape); }
   if (draft.kind === 'pipe' && pts.length >= 2) {
     snapshot();
     const z = opt.base + opt.pz, P = [];
@@ -636,12 +794,12 @@ function finish() {
   draft = null; changed();
 }
 function status() {
-  const t = { select: 'Chọn / di chuyển', pan: 'Kéo màn hình', wall: 'Tường (nhấp đúp để kết thúc)', room: 'Phòng chữ nhật (kéo)', area: 'Vùng tưới (đa giác)', arect: 'Vùng tưới chữ nhật (kéo)', pipe: 'Ống (nhấp đúp/Enter để kết thúc)', emitter: 'Đặt béc', device: 'Đặt thiết bị', dim: 'Đo kích thước', note: 'Ghi chú' }[tool];
+  const t = { select: 'Chọn / di chuyển', pan: 'Kéo màn hình', wall: 'Tường (nhấp đúp để kết thúc)', room: 'Phòng chữ nhật (kéo)', area: 'Vùng tưới: ' + ({ poly: 'đa giác, nhấp đúp để kết thúc', rect: 'chữ nhật, kéo chéo', circle: 'tròn, kéo từ tâm ra', ring: 'vành khuyên, kéo từ tâm ra', sector: 'hình quạt, nhấp tâm → điểm đầu cung → điểm cuối cung', ellipse: 'elip, kéo khung bao', spline: 'đường cong trơn qua các điểm, nhấp đúp để khép', free: 'vẽ tay, giữ chuột và vẽ', strip: 'dải theo tuyến, nhấp đúp để kết thúc' }[opt.ashape] || '') + (opt.hole ? ' · đang khoét lỗ' : ''), plant: 'Đặt cây (nhấp lên bản vẽ)', pipe: 'Ống (nhấp đúp/Enter để kết thúc)', emitter: 'Đặt béc', device: 'Đặt thiết bị', dim: 'Đo kích thước', note: 'Ghi chú' }[tool];
   stat.textContent = `x ${fm(cursor[0], 2)} · y ${fm(cursor[1], 2)} m · ${t}${snapR && snapR.kind ? ' · bắt: ' + snapR.kind : ''}${opt.ortho ? ' · thẳng góc' : ''}`;
 }
 
 /* ---------- Thanh công cụ ---------- */
-const TOOLS = [['select', 'Chọn', 'V'], ['pan', 'Kéo', 'H'], ['wall', 'Tường', 'W'], ['room', 'Phòng', 'R'], ['area', 'Vùng tưới', 'A'], ['arect', 'Vùng chữ nhật', ''], ['pipe', 'Ống', 'P'], ['emitter', 'Béc', 'E'], ['device', 'Thiết bị', 'D'], ['dim', 'Đo', 'M'], ['note', 'Ghi chú', 'T']];
+const TOOLS = [['select', 'Chọn', 'V'], ['pan', 'Kéo', 'H'], ['wall', 'Tường', 'W'], ['room', 'Phòng', 'R'], ['area', 'Vùng tưới', 'A'], ['plant', 'Cây', 'C'], ['pipe', 'Ống', 'P'], ['emitter', 'Béc', 'E'], ['device', 'Thiết bị', 'D'], ['dim', 'Đo', 'M'], ['note', 'Ghi chú', 'T']];
 function bar() {
   $('#cadTools').innerHTML = TOOLS.map(([k, t, h]) => `<button type="button" data-tool="${k}" aria-pressed="${tool === k}" title="${t}${h ? ' (' + h + ')' : ''}">${t}</button>`).join('');
   const ctx = $('#cadCtx');
@@ -649,24 +807,29 @@ function bar() {
   if (tool === 'pipe') h = `<label>Loại ống <select id="cadPipe">${pipeOpts().map(g => `<optgroup label="${g.g}">${g.o.map(([k, t]) => `<option value="${k}"${k === opt.pipe ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Cách lắp <select id="cadMount">${[['0.02', 'Đặt sàn/đất'], ['-0.2', 'Âm đất 20 cm'], ['0.3', 'Chạy chân tường 30 cm'], ['1', 'Trên tường 1 m'], ['2.3', 'Treo giàn 2,3 m']].map(([v, t]) => `<option value="${v}"${+v === opt.pz ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label class="c"><input type="checkbox" id="cadHug"${opt.hug ? ' checked' : ''}> Bám sát mép tường</label><label>cách <input id="cadHugOff" type="number" step="0.01" value="${opt.hugOff}" style="width:70px"> m</label>`;
   else if (tool === 'emitter') h = `<label>Loại béc <select id="cadEm">${emOpts().map(g => `<optgroup label="${g.g}">${g.o.map(([k, t]) => `<option value="${k}"${k === opt.em ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><span class="hint">${esc(emHint(opt.em))}</span>`;
   else if (tool === 'device') h = `<label>Thiết bị <select id="cadDev">${DEV.map(([k, t]) => `<option value="${k}"${k === opt.dev ? ' selected' : ''}>${t}</option>`).join('')}</select></label><span class="hint">Đặt trên đường ống để thiết bị có tác dụng thủy lực.</span>`;
+  else if (tool === 'area') h = `<span class="chips" role="group" aria-label="Kiểu vẽ vùng">${ASHAPES.map(([k, t]) => `<button type="button" data-ashape="${k}" aria-pressed="${opt.ashape === k}">${t}</button>`).join('')}</span>` + (opt.ashape === 'strip' ? `<label>Rộng <input id="cadStripW" type="number" step="0.05" value="${opt.stripW}" style="width:70px"> m</label><label class="c"><input type="checkbox" id="cadStripS"${opt.stripSmooth ? ' checked' : ''}> Uốn cong</label>` : '') + `<label class="c" title="Chọn một vùng trước, hình vẽ tiếp theo sẽ khoét thành lỗ trong vùng đó"><input type="checkbox" id="cadHole"${opt.hole ? ' checked' : ''}> Khoét lỗ vào vùng đang chọn</label>`;
+  else if (tool === 'plant') h = `<label>Cây <select id="cadPlant">${plantOpts().map(g => `<optgroup label="${esc(g.g)}">${g.o.map(([k, t]) => `<option value="${k}"${k === opt.plant ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><span class="hint">${esc(plantHint(opt.plant))}</span>`;
   else if (tool === 'wall' || tool === 'room') h = `<label>Dày <input id="cadWT" type="number" step="0.01" value="${opt.wallT}" style="width:70px"> m</label><label>Cao <input id="cadWH" type="number" step="0.1" value="${opt.wallH}" style="width:70px"> m</label>`;
   else h = `<span class="hint">Chọn đối tượng để sửa thuộc tính; bấm vào điểm nối (dấu cam) để chọn co, tê, bịt.</span>`;
   ctx.innerHTML = h + `<label>Cao độ nền <input id="cadBase" type="number" step="0.1" value="${opt.base}" style="width:70px"> m</label>`;
 }
+const ASHAPES = [['poly', 'Đa giác'], ['rect', 'Chữ nhật'], ['circle', 'Tròn'], ['sector', 'Quạt'], ['ring', 'Vành khuyên'], ['ellipse', 'Elip'], ['spline', 'Đường cong'], ['free', 'Vẽ tay'], ['strip', 'Dải theo tuyến']];
+const plantHint = k => { const p = PL.PLANTS[k]; return p ? `tán Ø${fm(p.d, 2)} m · cao ${fm(p.h, 1)} m · ${fm(p.need, p.need < 1 ? 2 : 1)} L/ngày${p.note ? ' · ' + p.note : ''}` : ''; };
 const emHint = k => { const e = C.EMITTERS[k]; return e ? `${C.PATTERNS[e.pat]}${e.r ? ', R ' + fm(e.r, 1) + ' m' : ''} · hợp: ${e.plants.slice(0, 3).join(', ')}${e.note ? ` · ${e.src || 'ghi chú'}: ${e.note}` : ''}` : ''; };
 function setTool(t) { if (draft) finish(); tool = t; draft = null; bar(); render(); status(); }
 document.querySelector('#tab-mat-bang').addEventListener('click', e => {
-  const b = e.target.closest('[data-tool]'); if (b) { setTool(b.dataset.tool); return; }
+  const b = e.target.closest('[data-tool]'); if (b) { if (b.dataset.tool !== 'area') opt.hole = false; setTool(b.dataset.tool); return; }
+  const as = e.target.closest('[data-ashape]'); if (as) { draft = null; opt.ashape = as.dataset.ashape; bar(); render(); status(); return; }
   const c = e.target.closest('[data-pcmd]'); if (!c) return;
   const k = c.dataset.pcmd;
   if (k === 'undo' && undoS.length) { redoS.push(JSON.stringify(doc)); restore(undoS.pop()); }
   if (k === 'redo' && redoS.length) { undoS.push(JSON.stringify(doc)); restore(redoS.pop()); }
   if (k === 'fit') fit();
   if (k === 'zin' || k === 'zout') { const W = svg.clientWidth / 2, H = svg.clientHeight / 2, f = k === 'zin' ? 1.3 : 1 / 1.3; view.tx = W - (W - view.tx) * f; view.ty = H - (H - view.ty) * f; view.s *= f; render(); }
-  if (k === 'clear') { snapshot(); doc = { name: 'Bản vẽ mới', walls: [], areas: [], pipes: [], items: [], dims: [], notes: [], fits: {}, maxLink: 3 }; sel = null; changed(); fit(); }
+  if (k === 'clear') { snapshot(); doc = norm({ name: 'Bản vẽ mới', maxLink: 3 }); opt.lvlId = ''; sel = null; changed(); fit(); }
   if (k === 'copy') { const j = JSON.stringify(doc); try { navigator.clipboard.writeText(j).then(() => toast('Đã sao chép bản vẽ (JSON)'), () => toast('Không sao chép được')); } catch (er) { toast('Không sao chép được'); } }
   if (k === 'paste') { const t = $('#cadImp'); t.hidden = !t.hidden; }
-  if (k === 'load') { try { const d = JSON.parse($('#cadImpTxt').value); if (!Array.isArray(d.pipes)) throw 0; snapshot(); doc = Object.assign({ walls: [], areas: [], pipes: [], items: [], dims: [], notes: [], fits: {} }, d); sel = null; $('#cadImp').hidden = true; changed(); fit(); toast('Đã nạp bản vẽ'); } catch (er) { toast('JSON bản vẽ không hợp lệ'); } }
+  if (k === 'load') { try { const d = JSON.parse($('#cadImpTxt').value); if (!Array.isArray(d.pipes)) throw 0; snapshot(); doc = norm(d); opt.lvlId = ''; sel = null; $('#cadImp').hidden = true; changed(); fit(); toast('Đã nạp bản vẽ'); } catch (er) { toast('JSON bản vẽ không hợp lệ'); } }
 });
 document.querySelector('#tab-mat-bang').addEventListener('change', e => {
   const t = e.target;
@@ -676,6 +839,11 @@ document.querySelector('#tab-mat-bang').addEventListener('change', e => {
   if (t.id === 'cadHugOff') opt.hugOff = +t.value || 0;
   if (t.id === 'cadEm') { opt.em = t.value; bar(); }
   if (t.id === 'cadDev') opt.dev = t.value;
+  if (t.id === 'cadPlant') { opt.plant = t.value; bar(); }
+  if (t.id === 'cadStripW') opt.stripW = Math.max(0.05, +t.value || 0.6);
+  if (t.id === 'cadStripS') opt.stripSmooth = t.checked;
+  if (t.id === 'cadHole') { opt.hole = t.checked; status(); }
+  if (t.id === 'cadLvl') { opt.lvlId = t.value; const l = doc.levels.find(x => x.id === t.value); if (l) opt.base = l.z; sel = null; bar(); render(); renderSide(); toast(l ? `Đang vẽ ${l.name}: đối tượng tầng khác mờ đi, cao độ nền ${fm(l.z, 2)} m` : 'Hiện mọi tầng'); }
   if (t.id === 'cadWT') opt.wallT = +t.value || 0.2;
   if (t.id === 'cadWH') opt.wallH = +t.value || 2.8;
   if (t.id === 'cadBase') opt.base = +t.value || 0;
@@ -683,7 +851,7 @@ document.querySelector('#tab-mat-bang').addEventListener('change', e => {
   if (t.id === 'cadSnap') opt.snap = t.checked;
   if (t.id === 'cadOrtho') opt.ortho = t.checked;
   if (t.id === 'cadGrid') { opt.grid = +t.value; render(); }
-  if (t.id === 'cadSample') { const s = SAMPLES[t.value]; if (s) { snapshot(); doc = s.make(); sel = null; opt.zone = 'all'; changed(); fit(); toast('Đã mở mẫu: ' + s.name); } t.value = ''; }
+  if (t.id === 'cadSample') { const s = SAMPLES[t.value]; if (s) { snapshot(); doc = norm(s.make()); sel = null; opt.zone = 'all'; opt.lvlId = ''; opt.base = 0; bar(); changed(); fit(); toast('Đã mở mẫu: ' + s.name); } t.value = ''; }
   if (t.dataset.layer) { opt.L[t.dataset.layer] = t.checked ? 1 : 0; render(); }
 });
 document.addEventListener('keydown', e => {
@@ -695,9 +863,9 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); document.querySelector(e.shiftKey ? '[data-pcmd="redo"]' : '[data-pcmd="undo"]').click(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); document.querySelector('[data-pcmd="redo"]').click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const map = { v: 'select', h: 'pan', w: 'wall', r: 'room', a: 'area', p: 'pipe', e: 'emitter', d: 'device', m: 'dim', t: 'note' };
+  const map = { v: 'select', h: 'pan', w: 'wall', r: 'room', a: 'area', c: 'plant', p: 'pipe', e: 'emitter', d: 'device', m: 'dim', t: 'note' };
   if (map[k]) { setTool(map[k]); e.preventDefault(); }
-  else if (e.key === 'Escape') { if (draft && draft.pts && draft.pts.length > 1 && draft.kind !== 'rect' && draft.kind !== 'dim') finish(); else { draft = null; sel = null; changed(true); } }
+  else if (e.key === 'Escape') { if (draft && draft.pts && draft.pts.length > 1 && draft.kind !== 'rect' && draft.kind !== 'dim') finish(); else { draft = null; sel = null; opt.hole = false; if (tool === 'area') bar(); changed(true); } }
   else if (e.key === 'Enter') finish();
   else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); }
   else if (k === 'g') { opt.snap = !opt.snap; $('#cadSnap').checked = opt.snap; toast('Bắt điểm: ' + (opt.snap ? 'bật' : 'tắt')); }
@@ -714,5 +882,10 @@ const roP = new ResizeObserver(() => { if (!svg.clientWidth) return; if (!roP.do
 bar(); calc();
 window.addEventListener('pagehide', () => { try { localStorage.setItem(KEY, JSON.stringify(doc)); } catch (e) {} });
 window.TuoiPlan = { drawExport: V => render(V), bounds, pipeCol, pipeW, icon: (k, it) => (ICON[k] || (() => ''))(it || {}), ST, get BOM() { return BOM; }, get FITS() { return FITS; }, get layers() { return opt.L; }, get zone() { return opt.zone; },
-  get doc() { return doc; }, get G() { return G; }, get R() { return R; }, get IRR() { return IRR; }, solve: active => G ? N.solve(G, active) : null, fit, useEmitter: k => { opt.em = k; setTool('emitter'); toast('Bấm lên bản vẽ để đặt béc; bắt điểm vào ống để nối'); }, openSample: k => { const s = SAMPLES[k]; if (s) { doc = s.make(); sel = null; changed(); fit(); } } };
+  get doc() { return doc; }, get G() { return G; }, get R() { return R; }, get IRR() { return IRR; }, solve: active => G ? N.solve(G, active) : null, fit, useEmitter: k => { opt.em = k; setTool('emitter'); toast('Bấm lên bản vẽ để đặt béc; bắt điểm vào ống để nối'); }, openSample: k => { const s = SAMPLES[k]; if (s) { doc = norm(s.make()); sel = null; opt.lvlId = ''; changed(); fit(); } },
+  get PW() { return PW; }, nid, levels, vis,
+  edit(fn, o) { snapshot(); fn(doc); if (o && o.sel) sel = o.sel; changed(o && o.noCalc); },
+  commit(noCalc) { changed(noCalc); },
+  setDoc(d, msg) { snapshot(); doc = norm(d); sel = null; opt.lvlId = ''; opt.base = 0; opt.zone = 'all'; bar(); changed(); fit(); if (msg) toast(msg); },
+  plant: PLANT, select(t, id) { sel = { t, id }; sideTab = 'prop'; changed(true); }, toast };
 }

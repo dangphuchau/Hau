@@ -31,6 +31,10 @@ npm test
 | `catalog.js` | Thư viện thiết bị: ống, họ phụ kiện và tên phụ kiện theo cỡ, béc, bơm, bộ hẹn giờ, van, cảm biến, nguồn nước, bồn, nhu cầu nước của cây. |
 | `brands.js` | Thư viện mở rộng theo hãng và xuất xứ (ống, béc, bơm, bộ hẹn giờ, van, lọc, cảm biến). Thông số, giá là giá trị tham khảo. |
 | `tuoicay.js` | Thiết bị theo danh mục tuoicay.com (béc, bộ điều khiển Galcon/Orbit, bơm, ống, lọc, van, cảm biến, phụ kiện, bộ tưới trọn gói, dụng cụ, vòi xịt, tủ điện). Mỗi thiết bị có `src`, `url`, `note` (thông số ghi trên trang) để nhận ra khi chọn; lọc riêng bằng ô “Chỉ hàng tuoicay.com”. |
+| `shapes.js` | Hình vùng tưới: đa giác, chữ nhật, tròn, hình quạt, vành khuyên, elip, đường cong trơn (Catmull-Rom), vẽ tay (rút gọn Ramer–Douglas–Peucker), dải theo tuyến, lỗ khoét. Vùng giữ `pts` (đa giác) và `shape` (tham số để sửa bằng tay nắm). |
+| `plants.js` | Thư viện cây đặt trên mặt bằng: chậu, chậu treo, lan, bonsai, hoa, rau, cây ăn trái, cau, trúc, hàng rào, cỏ. Tán, chiều cao, vùng rễ, lượng nước/ngày, béc gợi ý. |
+| `building.js` | Dựng nhanh nhà nhiều tầng: tầng, ống đứng trong hộp kỹ thuật, mỗi ban công một khu (van điện từ, van giảm áp), béc theo chậu, phun sương, tự chọn bơm theo cột áp. |
+| `elevation.js` | Thẻ “Mặt đứng”: nhìn theo chiều cao, kéo đổi cao độ, vẽ ống đứng, áp lực theo tầng, cột áp tại béc, xuất SVG/PDF A3. |
 | `userlib.js` | Thư viện của người dùng: sửa, thêm, xóa, khôi phục, nhập/xuất JSON; lưu `localStorage`, áp thẳng vào thư viện chung. |
 | `export.js` | Xuất SVG A3, PDF, DOCX, XLSX, CSV, PNG. Excel và Word tự ghi theo chuẩn Office Open XML (đóng gói bằng JSZip). |
 | `fonts/` | Be Vietnam Pro (SIL OFL 1.1, xem `fonts/OFL.txt`) nhúng vào PDF để hiển thị tiếng Việt. |
@@ -145,6 +149,12 @@ Thiếu áp, béc không ra nước, quá áp; chênh lưu lượng > 10%; vận
 bơm ly tâm chạy dưới 10% lưu lượng định mức (gần như đóng van) hoặc sát Q_max; độ cao hút > 7 m, bơm màng hút > 4 m,
 bơm chìm không ngập nước; van điện từ có màng dẫn hướng thiếu chênh áp để mở; timer cơ 15 phút dài hơn nhu cầu;
 các nhánh cùng khu nhận nước quá lệch nhau; các khu trùng giờ; bồn/xô cạn trong một lần tưới; bơm 220V khởi động quá nhiều lần/ngày.
+
+### Tầng, cây, nước tới từng cây
+- `doc.levels` khai báo các sàn tầng; tường (`z` chân tường), vùng (`z` mặt vùng) và cây (`z` mặt đặt) có cao độ riêng. Béc chỉ tính cho vùng khi cao độ béc nằm trong [z vùng − 0,3; z vùng + 3,2] m, để vùng ban công lầu trên không nhận béc lầu dưới.
+- Trên Mặt bằng, chọn tầng để vẽ: đối tượng tầng khác mờ đi, cao độ nền theo sàn tầng.
+- Nước tới cây (`network.plantWater`): béc nhỏ giọt/sủi gốc nằm trong vùng rễ thì cả lưu lượng vào cây; béc phun lấy phần vùng phun (theo góc) trùm lên vùng rễ, tính bằng lấy mẫu 9×9. Béc nhỏ giọt phải ngang chậu/gốc, béc phun không cao quá 3 m trên mặt đặt cây.
+- Mô phỏng 3D có lớp lượng nước riêng cho mỗi sàn; đặt, dời, xóa cây trực tiếp bằng cách nhấp trong cảnh 3D.
 
 ## Giới hạn
 

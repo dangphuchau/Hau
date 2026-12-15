@@ -203,6 +203,28 @@ table.mini td{padding:5px 6px;font-size:13px}
 .layers label{display:flex;align-items:center;gap:6px;min-height:36px}
 .layers input{width:18px;height:18px}
 @media(max-width:700px){.cadbar,.cadctx{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.cadbar>*,.cadctx>*{flex:none}.legend{display:none}.pagehead p{display:none}.canvas{height:68vh;min-height:420px}}
+#cad .gh{opacity:.16;pointer-events:none}
+#cad .plant{cursor:move}#cad .plant.sel>circle:first-child{stroke:var(--acc);stroke-width:2.5}
+#cad .pw{fill:none;stroke-width:1.2;stroke-dasharray:3 2}#cad .pw.ok{stroke:#1e7fe0}#cad .pw.no{stroke:#e0352b}
+#cad .draft.thin{stroke-width:1;opacity:.6}
+.hint.bad{color:#c0392b}
+#elTools select{width:auto;min-height:40px;font-size:14px}#elTools label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:40px}#elTools input[type=checkbox]{width:18px;height:18px}
+#elev{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;cursor:crosshair;background:var(--bg)}
+#elev .earth{fill:light-dark(#efe6d6,#2a2318)}#elev .gline{stroke:light-dark(#7a6a52,#a8957a);stroke-width:2}
+#elev .slab{fill:light-dark(#cfd6dc,#33424e)}#elev .lvline{stroke:light-dark(#8796a1,#6b7c88);stroke-dasharray:8 5;stroke-width:1}
+#elev .lvl.sel .slab{fill:var(--acc)}#elev .lvmark{fill:none;stroke:var(--ink);stroke-width:1.2}
+#elev .lvt{font:600 12px "Be Vietnam Pro",system-ui,sans-serif;fill:var(--ink)}#elev .lvz,#elev .lvh{font:12px "Be Vietnam Pro",system-ui,sans-serif;fill:var(--mut)}
+#elev .ewall{fill:light-dark(rgba(120,132,142,.13),rgba(160,175,186,.12));stroke:light-dark(#9aa7b2,#5d6b75);stroke-width:1}#elev .ewall.rail{fill:none;stroke-dasharray:4 3}
+#elev .earea{fill:color-mix(in srgb,var(--leaf) 55%,transparent)}
+#elev .epipe.sel{filter:drop-shadow(0 0 3px var(--acc))}
+#elev .eit{cursor:move}#elev .eit.sel>circle:nth-child(2){stroke:var(--acc);stroke-width:3}#elev .eplant{cursor:move}#elev .eplant.sel{filter:drop-shadow(0 0 3px var(--acc))}
+#elev .et{font:11px "Be Vietnam Pro",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px}#elev .et.b{font-weight:700}#elev .snapt{fill:var(--acc)}
+#elev .head{stroke:rgba(56,152,236,.55);stroke-width:4}#elev .headcap{stroke:#1e7fe0;stroke-width:2}
+#elev .headp{stroke:#1e7fe0;stroke-width:2;stroke-dasharray:5 3}#elev .dimz{stroke:var(--ink);stroke-width:1.2;fill:none}
+#elev .tank{fill:rgba(61,127,196,.15);stroke:#0a62b5;stroke-width:1.5}#elev .tankw{fill:rgba(47,143,214,.45)}
+#elev .hdl{fill:#fff;stroke:var(--acc);stroke-width:1.5;cursor:move}#elev .hdl.on{fill:var(--acc)}
+#elev .draft{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:6 4}
+.lvtab input{min-height:34px;padding:3px 6px;font-size:13px}.lvtab td{padding:3px 4px}.lvtab button{min-height:32px;padding:2px 10px}
 /* ---- sơ đồ nguyên lý ---- */
 .schwrap{background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:auto}
 #prin{display:block;min-width:820px;width:100%}
@@ -221,6 +243,7 @@ table.mini td{padding:5px 6px;font-size:13px}
 .hud>*{pointer-events:auto}
 .hud button,.hud select{min-height:38px;padding:4px 10px;font-size:14px;background:rgba(8,30,46,.82);color:#e9f4ff;border:1px solid rgba(255,255,255,.25);width:auto}
 .hud button[aria-pressed=true]{background:#e9f4ff;color:#083554}
+.hud .hsep{width:1px;align-self:stretch;background:rgba(255,255,255,.3);margin:0 2px}.hud .hhint{font-size:13px;color:#fff;background:rgba(30,127,224,.85);padding:6px 10px;border-radius:8px}
 .clock{font:700 20px "Be Vietnam Pro",system-ui,sans-serif;color:#fff;background:rgba(8,30,46,.82);padding:4px 12px;border-radius:8px;font-variant-numeric:tabular-nums}
 .prog{position:absolute;right:10px;bottom:10px;width:min(340px,calc(100% - 20px));background:rgba(8,30,46,.86);color:#e9f4ff;border-radius:12px;padding:10px 12px;font-size:13px;display:grid;gap:6px;max-height:50%;overflow:auto}
 .prog .bar{height:8px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}.prog .bar i{display:block;height:100%;background:#5aaef5}
@@ -269,7 +292,7 @@ table.mini td{padding:5px 6px;font-size:13px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="top"><div class="in"><div class="brand">Tưới tự động<small>thiết kế · tính toán · mô phỏng</small></div><nav class="tabs" aria-label="Các phần"><a href="#tinh-nhanh" data-tab="tinh-nhanh">Tính nhanh</a><a href="#mat-bang" data-tab="mat-bang">Mặt bằng</a><a href="#so-do" data-tab="so-do">Sơ đồ nguyên lý</a><a href="#mo-phong-3d" data-tab="mo-phong-3d">Mô phỏng 3D</a><a href="#hen-gio" data-tab="hen-gio">Bộ hẹn giờ</a><a href="#thu-vien" data-tab="thu-vien">Thư viện</a></nav></div></header>
+<header class="top"><div class="in"><div class="brand">Tưới tự động<small>thiết kế · tính toán · mô phỏng</small></div><nav class="tabs" aria-label="Các phần"><a href="#tinh-nhanh" data-tab="tinh-nhanh">Tính nhanh</a><a href="#mat-bang" data-tab="mat-bang">Mặt bằng</a><a href="#mat-dung" data-tab="mat-dung">Mặt đứng</a><a href="#so-do" data-tab="so-do">Sơ đồ nguyên lý</a><a href="#mo-phong-3d" data-tab="mo-phong-3d">Mô phỏng 3D</a><a href="#hen-gio" data-tab="hen-gio">Bộ hẹn giờ</a><a href="#thu-vien" data-tab="thu-vien">Thư viện</a></nav></div></header>
 
 <main>
 <section class="tab" id="tab-tinh-nhanh" aria-label="Tính nhanh">
@@ -357,6 +380,7 @@ table.mini td{padding:5px 6px;font-size:13px}
         <label class="c" style="min-height:40px;font-size:14px"><input type="checkbox" id="cadOrtho"> Thẳng góc</label>
         <select id="cadGrid" style="width:auto;min-height:40px;font-size:14px" aria-label="Bước lưới"><option value="0.05">Lưới 5 cm</option><option value="0.1" selected>Lưới 10 cm</option><option value="0.25">Lưới 25 cm</option><option value="0.5">Lưới 50 cm</option></select>
         <select id="cadZone" style="width:auto;min-height:40px;font-size:14px" aria-label="Khu đang chạy"></select>
+        <select id="cadLvl" style="width:auto;min-height:40px;font-size:14px" aria-label="Tầng đang vẽ" title="Chọn tầng để vẽ: đối tượng tầng khác mờ đi, cao độ nền theo sàn tầng"></select>
         <span class="sep"></span>
         <select id="cadSample" style="width:auto;min-height:40px;font-size:14px" aria-label="Bản vẽ mẫu"></select>
         <button type="button" data-pcmd="copy">Sao chép</button><button type="button" data-pcmd="paste">Dán</button><button type="button" data-pcmd="clear">Bản vẽ mới</button>
@@ -378,9 +402,25 @@ table.mini td{padding:5px 6px;font-size:13px}
     </div>
     <div class="card" id="cadImp" hidden style="margin-top:12px"><label class="f"><span>Dán JSON bản vẽ</span><textarea id="cadImpTxt" spellcheck="false"></textarea></label><div class="btns"><button class="pri" type="button" data-pcmd="load">Nạp bản vẽ</button></div></div>
     <div class="layers" id="cadLayers">Lớp hiển thị:
-      <label><input type="checkbox" data-layer="grid" checked> Lưới</label><label><input type="checkbox" data-layer="walls" checked> Tường</label><label><input type="checkbox" data-layer="areas" checked> Vùng tưới</label><label><input type="checkbox" data-layer="cover" checked> Bán kính phun</label><label><input type="checkbox" data-layer="pipes" checked> Ống</label><label><input type="checkbox" data-layer="links" checked> Dây nối béc</label><label><input type="checkbox" data-layer="fits" checked> Phụ kiện</label><label><input type="checkbox" data-layer="items" checked> Béc, thiết bị</label><label><input type="checkbox" data-layer="labels" checked> Chữ</label><label><input type="checkbox" data-layer="dims" checked> Kích thước</label>
+      <label><input type="checkbox" data-layer="grid" checked> Lưới</label><label><input type="checkbox" data-layer="walls" checked> Tường</label><label><input type="checkbox" data-layer="areas" checked> Vùng tưới</label><label><input type="checkbox" data-layer="cover" checked> Bán kính phun</label><label><input type="checkbox" data-layer="plants" checked> Cây</label><label><input type="checkbox" data-layer="pipes" checked> Ống</label><label><input type="checkbox" data-layer="links" checked> Dây nối béc</label><label><input type="checkbox" data-layer="fits" checked> Phụ kiện</label><label><input type="checkbox" data-layer="items" checked> Béc, thiết bị</label><label><input type="checkbox" data-layer="labels" checked> Chữ</label><label><input type="checkbox" data-layer="dims" checked> Kích thước</label>
     </div>
     <section style="margin-top:22px"><h2 class="sec">Bóc vật tư từ mặt bằng</h2><p class="sub">Ống cộng 10% dự phòng. Phụ kiện đếm từ các điểm nối trên bản vẽ. Giá tham khảo thị trường, đồng.</p><div class="scroll"><table class="stack" id="cadBom"></table></div></section>
+  </div></div>
+</section>
+
+<section class="tab" id="tab-mat-dung" aria-label="Mặt đứng">
+  <div class="pagehead band" style="padding-bottom:18px"><div class="wrap"><h2 class="h1">Mặt đứng công trình</h2><p>Nhìn hệ thống theo chiều cao: nguồn nước ở tầng trệt, ống đứng lên các lầu, nhánh ra từng ban công. Vạch xanh trên mỗi béc là cột áp còn lại (cao 1 m = 0,1 bar). Kéo béc, cây, đỉnh ống để đổi cao độ; mọi thay đổi dùng chung với Mặt bằng và Mô phỏng 3D.</p></div></div>
+  <div class="band" style="padding-top:16px"><div class="wide">
+    <div class="cad">
+      <div class="cadbar" id="elTools"></div>
+      <div class="cadbar xbar" style="border-top:0"><span class="pill">Xuất:</span><button type="button" data-ex="elev-svg">Mặt đứng SVG</button><button type="button" data-ex="elev-pdf">Mặt đứng PDF</button><button type="button" data-pcmd="undo">Hoàn tác</button><button type="button" data-pcmd="redo">Làm lại</button></div>
+      <div class="cadctx" id="elCtx"></div>
+      <div class="canvas"><svg id="elev" role="application" aria-label="Bản vẽ mặt đứng"></svg>
+        <div class="legend"><span><i style="background:#2fbf5b"></i>đủ áp</span><span><i style="background:#f0a400"></i>thiếu áp</span><span><i style="background:#e0352b"></i>không ra nước</span><span><i style="background:#c04fd8"></i>quá áp</span><span><i style="background:#3898ec"></i>cột áp</span></div>
+        <div class="cadstat" id="elStat"></div></div>
+      <aside class="cadside" id="elSide"></aside>
+    </div>
+    <dialog class="edlg" id="elWiz"><h3>Dựng nhanh nhà nhiều tầng</h3><div id="elWizBody"></div><div class="btns"><button type="button" class="pri" data-ecmd="wizGo">Dựng bản vẽ</button><button type="button" data-ecmd="wizX">Hủy</button></div></dialog>
   </div></div>
 </section>
 
@@ -417,10 +457,14 @@ table.mini td{padding:5px 6px;font-size:13px}
 <script src="tuoicay.js"></script>
 <script src="userlib.js"></script>
 <script src="model.js"></script>
+<script src="shapes.js"></script>
+<script src="plants.js"></script>
 <script src="network.js"></script>
+<script src="building.js"></script>
 <script src="app.js"></script>
 <script src="quick.js"></script>
 <script src="plan.js"></script>
+<script src="elevation.js"></script>
 <script src="schematic.js"></script>
 <script src="controller.js"></script>
 <script src="library.js"></script>

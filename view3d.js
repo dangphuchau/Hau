@@ -1,6 +1,6 @@
 /* Thẻ "Mô phỏng 3D": dựng mặt bằng thành không gian 3D, hạt nước theo kiểu béc, bản đồ lượng nước đã tưới */
 {
-const C = window.TuoiCatalog, N = window.TuoiNet, M = window.TuoiModel, Sim = window.TuoiSim;
+const C = window.TuoiCatalog, N = window.TuoiNet, M = window.TuoiModel, Sim = window.TuoiSim, PL = window.TuoiPlants, SH = window.TuoiShape;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fm = (v, d) => M.fmt(v, d == null ? 1 : d);
@@ -9,8 +9,8 @@ const SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 let T = null, loading = null, visible = false;
 let renderer, scene, camera, world, water, hud, prog, leg;
 const cam = { th: -0.9, ph: 0.95, r: 14, tgt: [0, 0, 0] };
-const ui = { mode: 'all', play: true, speed: 60 };
-let plan = null, G = null, cache = new Map(), cur = null, heat = null, emState = [], floorY = 0, built = '';
+const ui = { mode: 'all', play: true, speed: 60, place: '', plant: 'potM' };
+let plan = null, G = null, cache = new Map(), cur = null, heats = [], emState = [], floorY = 0, built = '', camInit = false, plantObj = new Map(), plantL = new Map(), pick = [];
 let simT = 0, lastTs = 0, lastHeat = 0;
 
 function load() {
@@ -52,8 +52,14 @@ function controls() {
   const el = renderer.domElement, pts = new Map();
   let mode = null, lx = 0, ly = 0, pinch = 0;
   el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); mode = pts.size === 2 ? 'two' : e.button === 2 || e.shiftKey ? 'pan' : 'rot'; lx = e.clientX; ly = e.clientY; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  let down = null, pdrag = null;
+  el.addEventListener('pointerdown', e => {
+    el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); mode = pts.size === 2 ? 'two' : e.button === 2 || e.shiftKey ? 'pan' : 'rot'; lx = e.clientX; ly = e.clientY; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    down = pts.size === 1 && e.button === 0 ? [e.clientX, e.clientY] : null;
+    if (ui.place === 'move' && down) { const h = hitPlant(e); if (h) { pdrag = { id: h.userData.plantId, obj: h, y: h.position.y }; mode = null; el.style.cursor = 'grabbing'; } }
+  });
   el.addEventListener('pointermove', e => {
+    if (pdrag) { const q = rayPlane(e, pdrag.y); if (q) pdrag.obj.position.set(q.x, pdrag.y, q.z); return; }
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (mode === 'two' && pts.size === 2) {
@@ -65,9 +71,31 @@ function controls() {
     if (mode === 'rot') { cam.th -= dx * 0.006; cam.ph = Math.max(0.08, Math.min(1.52, cam.ph - dy * 0.006)); }
     else if (mode === 'pan') pan(dx, dy);
   });
-  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!pts.size) mode = null; else { const p = [...pts.values()][0]; lx = p[0]; ly = p[1]; mode = 'rot'; } };
+  const up = e => {
+    if (pdrag) { const o = pdrag.obj.position, id = pdrag.id; pdrag = null; el.style.cursor = ''; pts.delete(e.pointerId); mode = null; window.TuoiPlan.edit(d => { const c = d.plants.find(x => x.id === id); if (c) { c.x = +o.x.toFixed(3); c.y = +o.z.toFixed(3); } }); return; }
+    if (down && ui.place && e.type === 'pointerup' && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) placeAt(e);
+    down = null;
+    pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!pts.size) mode = null; else { const p = [...pts.values()][0]; lx = p[0]; ly = p[1]; mode = 'rot'; } };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', e => { e.preventDefault(); cam.r = Math.max(1.5, Math.min(150, cam.r * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+}
+/* ---------- Bố trí cây trực tiếp trong 3D ---------- */
+function ndc(e) { const r = renderer.domElement.getBoundingClientRect(); return new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); }
+function ray(e) { const rc = new T.Raycaster(); rc.setFromCamera(ndc(e), camera); return rc; }
+function rayPlane(e, y) { const rc = ray(e), p = new T.Vector3(); return rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), p) ? p : null; }
+function hitPlant(e) {
+  const hits = ray(e).intersectObjects([...plantObj.values()], true);
+  for (const h of hits) { let o = h.object; while (o && !o.userData.plantId) o = o.parent; if (o) return o; }
+  return null;
+}
+function placeAt(e) {
+  const P = window.TuoiPlan;
+  if (ui.place === 'del') { const h = hitPlant(e); if (h) { const id = h.userData.plantId; P.edit(d => { d.plants = d.plants.filter(c => c.id !== id); }); } return; }
+  if (ui.place !== 'add') return;
+  const hits = ray(e).intersectObjects(pick, false); if (!hits.length) return;
+  const q = hits[0].point, z = Math.max(0, +hits[0].object.userData.deck || 0);
+  P.edit(d => { d.plants.push(P.plant(ui.plant, +q.x.toFixed(3), +q.z.toFixed(3), +z.toFixed(2))); });
+  P.toast('Đã đặt ' + PL.PLANTS[ui.plant].name.split(/[(,–]/)[0].trim() + ' tại cao độ ' + fm(z, 2) + ' m');
 }
 function pan(dx, dy) {
   // dời điểm nhìn trên mặt phẳng ngang theo hướng màn hình
@@ -91,32 +119,49 @@ function build() {
   plan = P.doc; G = P.G;
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   world = new T.Group(); scene.add(world);
-  cache.clear();
-  // cao độ nền: chân béc thấp nhất
-  const ems = plan.items.filter(i => i.kind === 'emitter');
+  cache.clear(); plantObj.clear(); pick = [];
+  // cao độ nền: chân béc thấp nhất (công trình nhiều tầng: sàn tầng thấp nhất)
+  const ems = plan.items.filter(i => i.kind === 'emitter'), lv = (plan.levels || []).slice().sort((a, b) => a.z - b.z);
   floorY = ems.length ? Math.min(...ems.map(i => (+i.z || 0) - ((C.EMITTERS[i.em] || {}).h || 0))) : 0;
+  if (lv.length) floorY = Math.min(floorY, lv[0].z, 0);
   floorY = Math.round(floorY * 20) / 20;
   const B = bounds(), pad = 2;
   const gx = B[0] - pad, gy = B[1] - pad, gw = B[2] - B[0] + 2 * pad, gh = B[3] - B[1] + 2 * pad;
   // đất
-  const ground = new T.Mesh(new T.PlaneGeometry(gw + 40, gh + 40), mat(0x8f9a78)); ground.rotation.x = -Math.PI / 2; ground.position.set(gx + gw / 2, -0.01, gy + gh / 2); world.add(ground);
-  if (floorY > 0.4) { // khối nhà bên dưới sàn
+  const ground = new T.Mesh(new T.PlaneGeometry(gw + 40, gh + 40), mat(0x8f9a78)); ground.rotation.x = -Math.PI / 2; ground.position.set(gx + gw / 2, -0.01, gy + gh / 2); ground.userData.deck = 0; world.add(ground); pick.push(ground);
+  // sàn các tầng: khung bao các tường, vùng, cây cùng tầng
+  for (let i = 0; i < lv.length; i++) {
+    const z = lv[i].z, hi = i + 1 < lv.length ? lv[i + 1].z - 0.3 : Infinity; if (z < floorY + 0.3) continue;
+    const on = v => v >= z - 0.3 && v < hi, Q = [];
+    for (const w of plan.walls) if (on(+w.z || 0)) w.pts.forEach(p => Q.push(p));
+    for (const a of plan.areas) if (on(+a.z || 0)) a.pts.forEach(p => Q.push(p));
+    for (const c of plan.plants || []) if (on(+c.z || 0)) Q.push([c.x, c.y]);
+    if (Q.length < 2) continue;
+    const x0 = Math.min(...Q.map(p => p[0])), x1 = Math.max(...Q.map(p => p[0])), y0 = Math.min(...Q.map(p => p[1])), y1 = Math.max(...Q.map(p => p[1]));
+    const sl = new T.Mesh(new T.BoxGeometry(Math.max(0.3, x1 - x0) + 0.1, 0.12, Math.max(0.3, y1 - y0) + 0.1), new T.MeshStandardMaterial({ color: 0xd9d3c7, roughness: 0.9 }));
+    sl.position.set((x0 + x1) / 2, z - 0.06, (y0 + y1) / 2); sl.userData.deck = z; world.add(sl); pick.push(sl);
+  }
+  if (floorY > 0.4 && !lv.length) { // khối nhà bên dưới sàn
     const hb = new T.Mesh(new T.BoxGeometry(B[2] - B[0] + 0.2, floorY, B[3] - B[1] + 0.2), new T.MeshStandardMaterial({ color: 0xe8e1d6, transparent: true, opacity: 0.55 }));
     hb.position.set((B[0] + B[2]) / 2, floorY / 2 - 0.01, (B[1] + B[3]) / 2); world.add(hb);
   }
-  const slab = new T.Mesh(new T.PlaneGeometry(B[2] - B[0] + 0.2, B[3] - B[1] + 0.2), mat(floorY > 0.4 ? 0xcfc8bb : 0xc9b48f)); slab.rotation.x = -Math.PI / 2; slab.position.set((B[0] + B[2]) / 2, floorY + 0.002, (B[1] + B[3]) / 2); world.add(slab);
-  // vùng tưới + cây
+  if (!lv.length || floorY > 0.3) { const slab = new T.Mesh(new T.PlaneGeometry(B[2] - B[0] + 0.2, B[3] - B[1] + 0.2), mat(floorY > 0.4 ? 0xcfc8bb : 0xc9b48f)); slab.rotation.x = -Math.PI / 2; slab.position.set((B[0] + B[2]) / 2, floorY + 0.002, (B[1] + B[3]) / 2); slab.userData.deck = floorY; world.add(slab); pick.push(slab); }
+  // vùng tưới (có lỗ khoét) + cây minh họa
   for (const a of plan.areas) {
     const sh = new T.Shape(a.pts.map(p => new T.Vector2(p[0], -p[1])));
-    const m = new T.Mesh(new T.ShapeGeometry(sh), mat(/cỏ/i.test(a.plant || a.name) ? 0x6fae4f : 0x7a5a3a)); m.rotation.x = -Math.PI / 2; m.position.y = floorY + 0.006; world.add(m);
-    plants(a);
+    for (const hl of a.holes || []) sh.holes.push(new T.Path(hl.pts.map(p => new T.Vector2(p[0], -p[1]))));
+    const az = a.z != null ? +a.z : floorY;
+    const m = new T.Mesh(new T.ShapeGeometry(sh), mat(/cỏ/i.test(a.plant || a.name) ? 0x6fae4f : 0x7a5a3a)); m.rotation.x = -Math.PI / 2; m.position.y = az + 0.006; m.userData.deck = az; world.add(m); pick.push(m);
+    if (a.fill !== false && !(plan.plants || []).some(c => SH.inArea([c.x, c.y], a, c.z))) plants(a, az);
   }
+  // cây đã bố trí trên mặt bằng
+  for (const c of plan.plants || []) { const o = makePlant(c); world.add(o); plantObj.set(c.id, o); }
   // tường
   for (const w of plan.walls) for (let i = 0; i + 1 < w.pts.length; i++) {
     const a = w.pts[i], b = w.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
-    const t = +w.t || 0.2, h = +w.h || 2.8;
-    const m = new T.Mesh(new T.BoxGeometry(L + t, h, t), mat(0xf1ece4));
-    m.position.set((a[0] + b[0]) / 2, floorY + h / 2, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(m);
+    const t = +w.t || 0.2, h = +w.h || 2.8, wz = w.z != null ? +w.z : floorY;
+    const m = new T.Mesh(new T.BoxGeometry(L + t, h, t), h < 1.6 ? new T.MeshStandardMaterial({ color: 0xf1ece4, transparent: true, opacity: 0.55 }) : mat(0xf1ece4));
+    m.position.set((a[0] + b[0]) / 2, wz + h / 2, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(m);
   }
   // ống
   for (const p of plan.pipes) {
@@ -142,7 +187,7 @@ function build() {
         const r = (tk.d || 0.8) / 2, h = tk.h || 1.2, wl = Math.min(h, +it.water || h * 0.8);
         const shell = new T.Mesh(new T.CylinderGeometry(r, r, h, 24), new T.MeshStandardMaterial({ color: it.src === 'roof' ? 0x3d7fc4 : 0x8aa0b0, transparent: true, opacity: 0.35 })); shell.position.y = h / 2; g.add(shell);
         const wt = new T.Mesh(new T.CylinderGeometry(r * 0.96, r * 0.96, wl, 24), new T.MeshStandardMaterial({ color: 0x2f8fd6, transparent: true, opacity: 0.6 })); wt.position.y = wl / 2; g.add(wt);
-        if (it.src === 'roof' && it.z > floorY + 1) { const st2 = new T.Mesh(new T.BoxGeometry(r * 2.2, it.z - floorY, r * 2.2), new T.MeshStandardMaterial({ color: 0xd8d2c8, transparent: true, opacity: 0.4 })); st2.position.y = -(it.z - floorY) / 2; g.add(st2); }
+        if (it.src === 'roof' && it.z > floorY + 1 && !lv.length) { const st2 = new T.Mesh(new T.BoxGeometry(r * 2.2, it.z - floorY, r * 2.2), new T.MeshStandardMaterial({ color: 0xd8d2c8, transparent: true, opacity: 0.4 })); st2.position.y = -(it.z - floorY) / 2; g.add(st2); }
       }
     } else if (it.kind === 'valve') { const b = new T.Mesh(new T.BoxGeometry(0.12, 0.08, 0.08), mat(0x1d7a38)); b.position.y = 0.04; g.add(b); const s = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.08, 12), mat(0x222222)); s.position.y = 0.12; g.add(s); }
     else if (it.kind === 'timer') { const b = new T.Mesh(new T.BoxGeometry(0.2, 0.25, 0.07), mat(0x2b3940)); g.add(b); }
@@ -160,16 +205,27 @@ function build() {
     if (!sp.inline && sp.h > 0.15) { const st2 = cyl(W3(it.x, it.y, (+it.z || 0) - sp.h), W3(it.x, it.y, +it.z || 0), 0.004, mat(0x333333)); if (st2) world.add(st2); }
     emState.push({ it, sp, mesh: m, acc: 0, L: 0 });
   }
+  // mặt nhận nước: nền và sàn từng tầng (béc rơi xuống mặt cao nhất bên dưới nó)
+  const dz = [floorY, ...plan.areas.map(a => a.z != null ? +a.z : floorY), ...lv.map(l => l.z).filter(z => z > floorY + 0.3)].map(z => Math.round(z * 20) / 20);
+  const decks = [...new Set(dz)].sort((a, b) => a - b);
+  for (const st of emState) { const z = (+st.it.z || 0) + 0.05; st.deck = 0; decks.forEach((d, i) => { if (d <= z) st.deck = i; }); }
   // nước
   if (water) { scene.remove(water.pts); water.pts.geometry.dispose(); }
   water = makeWater();
   scene.add(water.pts);
-  initHeat(gx, gy, gw, gh);
-  // camera
-  cam.tgt = [(B[0] + B[2]) / 2, floorY, (B[1] + B[3]) / 2];
-  cam.r = Math.max(4, Math.hypot(B[2] - B[0], B[3] - B[1]) * 1.15);
+  initHeat(gx, gy, gw, gh, decks);
+  // camera: chỉ đặt lần đầu, dựng lại (đặt cây, sửa bản vẽ) giữ góc nhìn
+  if (!camInit) home();
   built = JSON.stringify(plan).length + ':' + plan.items.length;
   refreshSolve(true);
+}
+function home() {
+  const B = bounds(), top = Math.max(floorY, ...((plan.levels || []).map(l => l.z)));
+  cam.tgt = [(B[0] + B[2]) / 2, floorY + (top - floorY) * 0.4, (B[1] + B[3]) / 2];
+  cam.r = Math.max(4, Math.hypot(B[2] - B[0], B[3] - B[1], (top - floorY) * 1.2) * 1.15);
+  // nhà nhiều tầng: nhìn từ phía ban công (ngoài mặt tiền, hướng +y)
+  if ((plan.levels || []).length) { cam.th = 1.05; cam.ph = 0.42; cam.tgt[1] = floorY + (top - floorY) * 0.5; cam.r *= 1.2; }
+  camInit = true;
 }
 function bounds() {
   const P = [];
@@ -178,8 +234,45 @@ function bounds() {
   if (!P.length) return [0, 0, 6, 6];
   return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
 }
-function plants(a) {
+// dựng cây theo dáng: chậu, cây gỗ, cau, bụi, treo, dây leo…
+function makePlant(c) {
+  const sp = PL.spec(c), d = Math.max(0.08, PL.val(c, 'd')), h = Math.max(0.05, PL.val(c, 'h')), g = new T.Group();
+  const leaf = mat(sp.leaf || 0x3f8f3f), trunk = mat(0x6b4a2b), potM = mat(0xb35a2e);
+  const add = (geo, m, x, y, z, sx, sy, sz) => { const o = new T.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); if (sx) o.scale.set(sx, sy, sz); g.add(o); return o; };
+  let y0 = 0;
+  if (sp.form === 'hanging') {
+    const hz = c.hang == null ? sp.hang || 2 : +c.hang, pr = Math.max(0.08, d * 0.3);
+    g.add(cyl([0, hz + 0.12, 0], [0, hz + 0.7, 0], 0.003, mat(0x555555)));
+    add(new T.CylinderGeometry(pr, pr * 0.7, 0.14, 12), potM, 0, hz + 0.05);
+    add(new T.ConeGeometry(d / 2, 0.45, 9), leaf, 0, hz - 0.12).rotation.x = Math.PI;
+    if (sp.flower) for (let k = 0; k < 4; k++) add(new T.SphereGeometry(0.03, 6, 4), mat(sp.flower), Math.cos(k * 1.6) * d * 0.3, hz - 0.05, Math.sin(k * 1.6) * d * 0.3);
+  } else {
+    if (sp.pot) { const ph = sp.form === 'bonsai' ? 0.09 : Math.min(0.45, h * 0.4), pr = Math.max(0.07, sp.form === 'bonsai' ? d * 0.45 : d * 0.32); add(new T.CylinderGeometry(pr, pr * 0.78, ph, 16), potM, 0, ph / 2); y0 = ph; }
+    const H = Math.max(0.05, h - y0);
+    if (sp.form === 'tree' || sp.form === 'bonsai') {
+      const cr = d / 2, sy = Math.min(1, H * 0.55 / cr);
+      g.add(cyl([0, y0, 0], [0, y0 + H - cr * sy, 0], Math.max(0.015, d * 0.045), trunk));
+      add(new T.SphereGeometry(cr, 14, 10), leaf, 0, y0 + H - cr * sy, 0, 1, sy, 1);
+    } else if (sp.form === 'palm') {
+      const top = y0 + H * 0.85; g.add(cyl([0, y0, 0], [0, top, 0], Math.max(0.03, d * 0.035), mat(0x8a7a5a)));
+      for (let k = 0; k < 8; k++) { const f = add(new T.BoxGeometry(d * 0.5, 0.02, 0.12), leaf, Math.cos(k * 0.785) * d * 0.22, top, Math.sin(k * 0.785) * d * 0.22); f.rotation.y = -k * 0.785; f.rotation.z = -0.45; }
+    } else if (sp.form === 'bamboo') {
+      for (let k = 0; k < 6; k++) { const a = k * 1.05, r = d * 0.25 * (k % 2 ? 1 : 0.5); g.add(cyl([Math.cos(a) * r, y0, Math.sin(a) * r], [Math.cos(a) * r * 1.4, y0 + H, Math.sin(a) * r * 1.4], 0.015, mat(0x8fb35a))); }
+      add(new T.SphereGeometry(d / 2, 10, 8), leaf, 0, y0 + H * 0.8, 0, 1, 0.8, 1);
+    } else if (sp.form === 'hedge') add(new T.BoxGeometry(Math.max(0.6, d * 1.6), H, d * 0.7), leaf, 0, y0 + H / 2);
+    else if (sp.form === 'succulent') add(new T.CylinderGeometry(d * 0.25, d * 0.3, H, 10), leaf, 0, y0 + H / 2);
+    else if (sp.form === 'vine') { g.add(cyl([0, y0, 0], [0, y0 + H, 0], 0.008, mat(0x9b8a6a))); add(new T.CylinderGeometry(d * 0.3, d * 0.35, H * 0.85, 10), leaf, 0, y0 + H * 0.5); }
+    else if (sp.form === 'grass') add(new T.CylinderGeometry(d / 2, d / 2, 0.04, 20), leaf, 0, y0 + 0.02);
+    else add(new T.SphereGeometry(d / 2, 12, 9), leaf, 0, y0 + H / 2, 0, 1, Math.max(0.25, H / d), 1);
+    if (sp.flower) for (let k = 0; k < 6; k++) add(new T.SphereGeometry(Math.max(0.02, d * 0.06), 6, 4), mat(sp.flower), Math.cos(k * 1.1) * d * 0.33, y0 + H * (0.65 + 0.06 * (k % 3)), Math.sin(k * 1.1) * d * 0.33);
+  }
+  g.position.set(+c.x || 0, +c.z || 0, +c.y || 0);
+  g.userData.plantId = c.id;
+  return g;
+}
+function plants(a, fy) {
   const A = N.polyArea(a.pts); if (A <= 0) return;
+  const floorY = fy;
   const name = (a.plant || a.name || '').toLowerCase();
   if (/cỏ/.test(name)) return;
   const xs = a.pts.map(p => p[0]), ys = a.pts.map(p => p[1]);
@@ -188,7 +281,7 @@ function plants(a) {
   const geo = pot ? new T.CylinderGeometry(0.12, 0.09, 0.22, 10) : new T.ConeGeometry(0.1, 0.25, 7);
   const leaf = new T.SphereGeometry(pot ? 0.16 : 0.09, 8, 6);
   const list = [];
-  for (let y = y0 + step / 2; y < y1; y += step) for (let x = x0 + step / 2; x < x1; x += step) if (N.inPoly([x, y], a.pts)) list.push([x + (Math.sin(x * 12.9 + y * 7.1) * 0.06), y + Math.cos(x * 3.7 + y * 9.3) * 0.06]);
+  for (let y = y0 + step / 2; y < y1; y += step) for (let x = x0 + step / 2; x < x1; x += step) if (SH.inArea([x, y], { pts: a.pts, holes: a.holes })) list.push([x + (Math.sin(x * 12.9 + y * 7.1) * 0.06), y + Math.cos(x * 3.7 + y * 9.3) * 0.06]);
   if (!list.length || list.length > 1500) return;
   const im = new T.InstancedMesh(geo, mat(pot ? 0xb35a2e : 0x3d8b3d), list.length), im2 = new T.InstancedMesh(leaf, mat(/hoa/.test(name) ? 0xd9488a : 0x4fa34a), list.length);
   const o = new T.Object3D();
@@ -210,7 +303,8 @@ function refreshSolve(force) {
     if (k === 'none') R = { ok: true, none: true, emitters: [], Q: 0 };
     else R = P.solve(k === 'all' ? null : new Set([k.slice(1)]));
     const irr = R && R.ok && !R.none ? N.irrigation(P.G, R) : null;
-    cache.set(k, { key: k, R, irr, byId: new Map((R && R.emitters || []).map(e => [e.id, e])) });
+    const pw = R && R.ok && !R.none ? N.plantWater(P.G, R, (plan.plants || []).map(c => Object.assign({}, c, { root: PL.val(c, 'root'), need: PL.val(c, 'need'), h: PL.top(c) }))) : [];
+    cache.set(k, { key: k, R, irr, pw, byId: new Map((R && R.emitters || []).map(e => [e.id, e])) });
   }
   cur = cache.get(k);
   for (const s of emState) {
@@ -238,7 +332,7 @@ function spawn(x, y, z, vx, vy, vz, life, drag, fl) {
 }
 function emit(s, dt) {
   const e = s.e; if (!e) return;
-  const sp = s.sp, it = s.it, p = W3(it.x, it.y, +it.z || 0), fl = floorY + 0.01;
+  const sp = s.sp, it = s.it, p = W3(it.x, it.y, +it.z || 0), fl = (heats[s.deck] ? heats[s.deck].z : floorY) + 0.01;
   const arc = (+it.arc || sp.arc || 360) * Math.PI / 180, rot = (+it.rot || 0) * Math.PI / 180;
   const r = Math.max(0.05, e.r || sp.r || 0.2), g = 9.81;
   let rate;
@@ -279,25 +373,31 @@ function stepWater(dt) {
   water.pts.geometry.setDrawRange(0, water.n);
 }
 
-/* ---------- Bản đồ lượng nước (mm) ---------- */
-function initHeat(gx, gy, gw, gh) {
+/* ---------- Bản đồ lượng nước (mm): mỗi mặt sàn một lớp ---------- */
+function initHeat(gx, gy, gw, gh, decks) {
   const cs = Math.max(0.05, Math.sqrt(gw * gh / 40000));
   const nx = Math.ceil(gw / cs), ny = Math.ceil(gh / cs);
-  const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
-  const tex = new T.CanvasTexture(cv); tex.magFilter = T.LinearFilter;
-  const m = new T.Mesh(new T.PlaneGeometry(nx * cs, ny * cs), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.set(gx + nx * cs / 2, floorY + 0.012, gy + ny * cs / 2);
-  world.add(m);
-  heat = { gx, gy, cs, nx, ny, mm: new Float32Array(nx * ny), cv, ctx: cv.getContext('2d'), tex, img: null };
-  heat.img = heat.ctx.createImageData(nx, ny);
-  // ô thuộc từng vùng
-  heat.areas = plan.areas.map(a => { const cells = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (N.inPoly([gx + (i + 0.5) * cs, gy + (j + 0.5) * cs], a.pts)) cells.push(j * nx + i); return { a, cells }; });
-  simT = 0;
-  for (const s of emState) s.L = 0;
+  const keep = new Map(heats.map(h => [h.key, h])), sig0 = `${gx.toFixed(2)},${gy.toFixed(2)},${nx},${ny}`;
+  heats = decks.map(z => {
+    const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
+    const tex = new T.CanvasTexture(cv); tex.magFilter = T.LinearFilter;
+    const m = new T.Mesh(new T.PlaneGeometry(nx * cs, ny * cs), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(gx + nx * cs / 2, z + 0.012, gy + ny * cs / 2); m.renderOrder = 2;
+    world.add(m);
+    const h = { key: sig0 + '@' + z, z, gx, gy, cs, nx, ny, mm: new Float32Array(nx * ny), cv, ctx: cv.getContext('2d'), tex, img: null };
+    const old = keep.get(h.key); if (old) h.mm.set(old.mm);   // dựng lại cảnh (đặt cây, sửa bản vẽ) vẫn giữ lượng nước đã tưới
+    h.img = h.ctx.createImageData(nx, ny);
+    return h;
+  });
+  const deckOf = z => { let k = 0; heats.forEach((h, i) => { if (h.z <= z + 0.05) k = i; }); return k; };
+  // ô thuộc từng vùng, trên đúng mặt sàn của vùng
+  heatAreas = plan.areas.map(a => { const h = heats[deckOf(a.z != null ? +a.z : floorY)], cells = []; for (let j = 0; j < h.ny; j++) for (let i = 0; i < h.nx; i++) if (SH.inArea([gx + (i + 0.5) * cs, gy + (j + 0.5) * cs], { pts: a.pts, holes: a.holes })) cells.push(j * h.nx + i); return { a, h, cells }; });
+  if (!heats.some(h => keep.has(h.key))) { simT = 0; for (const s of emState) s.L = 0; plantL.clear(); }
 }
+let heatAreas = [];
 function stampOf(s) {
   // danh sách ô + trọng số (mm trên mỗi lít)
-  const h = heat, sp = s.sp, it = s.it, e = s.e;
+  const h = heats[s.deck] || heats[0], sp = s.sp, it = s.it, e = s.e;
   const r = Math.max(h.cs * 0.8, sp.pat === 'drip' || sp.pat === 'dripline' || sp.pat === 'bubbler' ? (sp.r || 0.25) : (e.r || sp.r || 0.3));
   const arc = (+it.arc || sp.arc || 360) * Math.PI / 180, rot = (+it.rot || 0) * Math.PI / 180;
   const cells = [], ws = [];
@@ -312,29 +412,32 @@ function stampOf(s) {
   }
   const cellA = h.cs * h.cs;
   for (let k = 0; k < ws.length; k++) ws[k] = ws[k] / sum / cellA;   // L → mm
-  return { cells, ws };
+  return { cells, ws, h };
 }
 function addWater(dtSim) {
-  if (!heat || dtSim <= 0) return;
+  if (!heats.length || dtSim <= 0) return;
   for (const s of emState) {
     if (!s.e) continue;
     const L = s.e.q * dtSim / 3600; s.L += L;
     if (!s.stamp) s.stamp = stampOf(s);
-    const { cells, ws } = s.stamp;
-    for (let k = 0; k < cells.length; k++) heat.mm[cells[k]] += L * ws[k];
+    const { cells, ws, h } = s.stamp;
+    for (let k = 0; k < cells.length; k++) h.mm[cells[k]] += L * ws[k];
   }
+  if (cur && cur.pw) for (const w of cur.pw) if (w.Lh > 0) plantL.set(w.id, (plantL.get(w.id) || 0) + w.Lh * dtSim / 3600);
 }
 function drawHeat() {
-  const d = heat.img.data, mm = heat.mm;
-  for (let i = 0; i < mm.length; i++) {
-    const v = mm[i], o = i * 4;
-    if (v < 0.05) { d[o + 3] = 0; continue; }
-    const t = Math.min(1, v / 10);
-    // nâu ẩm → xanh lá → xanh dương đậm
-    const c = t < 0.5 ? mix([201, 162, 107], [143, 191, 106], t * 2) : t < 0.8 ? mix([143, 191, 106], [47, 143, 214], (t - 0.5) / 0.3) : mix([47, 143, 214], [27, 63, 168], (t - 0.8) / 0.2);
-    d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = Math.min(200, 70 + t * 160);
+  for (const heat of heats) {
+    const d = heat.img.data, mm = heat.mm;
+    for (let i = 0; i < mm.length; i++) {
+      const v = mm[i], o = i * 4;
+      if (v < 0.05) { d[o + 3] = 0; continue; }
+      const t = Math.min(1, v / 10);
+      // nâu ẩm → xanh lá → xanh dương đậm
+      const c = t < 0.5 ? mix([201, 162, 107], [143, 191, 106], t * 2) : t < 0.8 ? mix([143, 191, 106], [47, 143, 214], (t - 0.5) / 0.3) : mix([47, 143, 214], [27, 63, 168], (t - 0.8) / 0.2);
+      d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = Math.min(200, 70 + t * 160);
+    }
+    heat.ctx.putImageData(heat.img, 0, 0); heat.tex.needsUpdate = true;
   }
-  heat.ctx.putImageData(heat.img, 0, 0); heat.tex.needsUpdate = true;
 }
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -347,7 +450,11 @@ function hudRender() {
     <select data-h="speed" aria-label="Tốc độ">${[1, 10, 60, 300].map(v => `<option value="${v}"${v === ui.speed ? ' selected' : ''}>×${v}</option>`).join('')}</select>
     <select data-h="mode" aria-label="Khu đang chạy"><option value="all"${ui.mode === 'all' ? ' selected' : ''}>Tất cả khu</option>${zs.map(z => `<option value="z${esc(z)}"${ui.mode === 'z' + z ? ' selected' : ''}>Khu ${esc(z)}</option>`).join('')}<option value="timer"${ui.mode === 'timer' ? ' selected' : ''}>Theo bộ hẹn giờ</option></select>
     <button type="button" data-h="dry">Làm khô</button>
-    <button type="button" data-h="view">Nhìn từ trên</button>`;
+    <button type="button" data-h="view">Nhìn từ trên</button><button type="button" data-h="home">Vừa khung</button>
+    <span class="hsep"></span>
+    <select data-h="plant" aria-label="Loại cây để đặt">${PL.GROUPS.map(g => `<optgroup label="${esc(g)}">${Object.values(PL.PLANTS).filter(p => p.group === g).map(p => `<option value="${p.key}"${p.key === ui.plant ? ' selected' : ''}>${esc(p.name.split(/[(]/)[0].trim())}</option>`).join('')}</optgroup>`).join('')}</select>
+    <button type="button" data-h="pl-add" aria-pressed="${ui.place === 'add'}">Đặt cây</button><button type="button" data-h="pl-move" aria-pressed="${ui.place === 'move'}">Dời cây</button><button type="button" data-h="pl-del" aria-pressed="${ui.place === 'del'}">Xóa cây</button>
+    ${ui.place ? `<span class="hhint">${{ add: 'Nhấp lên nền, sàn hoặc vùng để đặt cây', move: 'Kéo cây tới vị trí mới', del: 'Nhấp vào cây để xóa' }[ui.place]}</span>` : ''}`;
 }
 function onHud(e) {
   const t = e.target.closest('[data-h]'); if (!t) return;
@@ -355,21 +462,32 @@ function onHud(e) {
   if (e.type === 'click' && k === 'play') { ui.play = !ui.play; if (ui.mode === 'timer') Sim.running = ui.play; hudRender(); }
   if (e.type === 'change' && k === 'speed') { ui.speed = +t.value; if (ui.mode === 'timer') Sim.speed = ui.speed; }
   if (e.type === 'change' && k === 'mode') { ui.mode = t.value; if (ui.mode === 'timer') { Sim.running = ui.play; Sim.speed = Math.max(ui.speed, 60); ui.speed = Sim.speed; } refreshSolve(true); }
-  if (e.type === 'click' && k === 'dry') { heat.mm.fill(0); simT = 0; for (const s of emState) s.L = 0; drawHeat(); }
+  if (e.type === 'click' && k === 'dry') { for (const h of heats) h.mm.fill(0); simT = 0; for (const s of emState) s.L = 0; plantL.clear(); drawHeat(); }
   if (e.type === 'click' && k === 'view') { cam.ph = cam.ph > 1.3 ? 0.95 : 1.5; }
+  if (e.type === 'click' && k === 'home') home();
+  if (e.type === 'click' && /^pl-/.test(k)) { const m = k.slice(3); ui.place = ui.place === m ? '' : m; renderer.domElement.style.cursor = ui.place === 'add' ? 'copy' : ui.place === 'del' ? 'not-allowed' : ui.place === 'move' ? 'grab' : ''; hudRender(); }
+  if (e.type === 'change' && k === 'plant') { ui.plant = t.value; if (!ui.place) { ui.place = 'add'; renderer.domElement.style.cursor = 'copy'; hudRender(); } }
 }
 function progRender() {
   if (!prog || !cur) return;
   const clk = $('#v3clk');
   if (clk) clk.textContent = ui.mode === 'timer' ? `${Sim.dayName(Sim.t)} ${Sim.hhmmss(Sim.t)}` : `${String(Math.floor(simT / 3600)).padStart(2, '0')}:${String(Math.floor(simT / 60) % 60).padStart(2, '0')}:${String(Math.floor(simT % 60)).padStart(2, '0')}`;
   let h = `<b>${cur.key === 'none' ? 'Không khu nào đang tưới' : cur.key === 'all' ? 'Tất cả khu đang tưới' : 'Khu ' + cur.key.slice(1) + ' đang tưới'}${cur.R && cur.R.Q ? ` · ${fm(cur.R.Q / 60, 2)} L/ph` : ''}</b>`;
-  if (heat) for (const { a, cells } of heat.areas) {
+  for (const { a, h: heat, cells } of heatAreas) {
     if (!cells.length) continue;
     let s = 0; for (const c of cells) s += heat.mm[c];
     const avg = s / cells.length, need = +a.need || 0, ir = cur.irr && cur.irr.areas.find(x => x.id === a.id);
     const rate = ir ? ir.rate : 0, pct = need ? Math.min(1, avg / need) : 0;
     const eta = need && rate > 0 && avg < need ? (need - avg) / rate * 60 : null;
     h += `<div>${esc(a.name)}: ${fm(avg, 1)}${need ? ' / ' + fm(need, 1) : ''} mm${avg >= need && need ? ' ✓ đủ' : eta != null ? ` · còn ${fmtMin(eta)}` : rate <= 0 ? ' · không có béc đang tưới' : ''}${ir && ir.minutes ? ` <span style="opacity:.7">(cần ${fmtMin(ir.minutes)}/ngày)</span>` : ''}<div class="bar"><i class="${pct >= 1 ? 'done' : ''}" style="width:${(pct * 100).toFixed(1)}%"></i></div></div>`;
+  }
+  const pl = plan.plants || [];
+  if (pl.length && cur.pw) {
+    const rows = pl.map(c => { const w = cur.pw.find(x => x.id === c.id) || { Lh: 0 }, need = PL.val(c, 'need'), got = plantL.get(c.id) || 0; return { c, w, need, got, done: need > 0 && got >= need, eta: w.Lh > 0 && got < need ? (need - got) / w.Lh * 60 : null }; });
+    const done = rows.filter(r => r.done).length, dry = rows.filter(r => !r.w.Lh && !r.done).length, left = Math.max(0, ...rows.map(r => r.eta || 0));
+    h += `<div>Cây đã bố trí: ${done}/${rows.length} đủ nước${left ? ` · còn ${fmtMin(left)}` : ''}${dry ? ` · <b style="color:#ffb4ad">${dry} cây không có béc tưới tới</b>` : ''}<div class="bar"><i class="${done === rows.length ? 'done' : ''}" style="width:${(done / rows.length * 100).toFixed(1)}%"></i></div></div>`;
+    const show = rows.filter(r => !r.done).sort((a, b) => (b.eta == null) - (a.eta == null) || (b.eta || 0) - (a.eta || 0)).slice(0, 5);
+    for (const r of show) h += `<div style="opacity:.92">· ${esc(r.c.name || PL.spec(r.c).name.split(/[(,–]/)[0].trim())}${r.c.z ? ` (+${fm(r.c.z, 1)} m)` : ''}: ${fm(r.got, r.got < 10 ? 1 : 0)}/${fm(r.need, r.need < 10 ? 1 : 0)} L${r.eta != null ? ` · còn ${fmtMin(r.eta)}` : r.w.Lh ? '' : ' · chưa có béc'}</div>`;
   }
   const pts = emState.filter(s => +s.it.need > 0);
   if (pts.length) {
@@ -396,7 +514,7 @@ function frame(ts) {
   if (flowing) for (const s of emState) emit(s, dt);
   stepWater(dt);
   addWater(dtSim);
-  if (ts - lastHeat > 120) { lastHeat = ts; if (heat) drawHeat(); progRender(); }
+  if (ts - lastHeat > 120) { lastHeat = ts; if (heats.length) drawHeat(); progRender(); }
   const t = cam.tgt, c = Math.cos(cam.ph), s = Math.sin(cam.ph);
   camera.position.set(t[0] + cam.r * c * Math.cos(cam.th), t[1] + cam.r * s, t[2] + cam.r * c * Math.sin(cam.th));
   camera.lookAt(t[0], t[1], t[2]);

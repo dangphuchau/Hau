@@ -1,6 +1,6 @@
 /* Khung ứng dụng: chuyển thẻ theo #hash, đồng hồ mô phỏng dùng chung */
 {
-const TABS = ['tinh-nhanh', 'mat-bang', 'so-do', 'mo-phong-3d', 'hen-gio', 'thu-vien'];
+const TABS = ['tinh-nhanh', 'mat-bang', 'mat-dung', 'so-do', 'mo-phong-3d', 'hen-gio', 'thu-vien'];
 let cur = null;
 function show() {
   const h = (location.hash || '').slice(1);
@@ -11,7 +11,7 @@ function show() {
     const s = document.getElementById('tab-' + k); if (s) s.classList.toggle('on', k === t);
     const a = document.querySelector(`nav.tabs a[data-tab="${k}"]`); if (a) { if (k === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   }
-  document.title = { 'tinh-nhanh': 'Tính nhanh', 'mat-bang': 'Mặt bằng', 'so-do': 'Sơ đồ nguyên lý', 'mo-phong-3d': 'Mô phỏng 3D', 'hen-gio': 'Bộ hẹn giờ', 'thu-vien': 'Thư viện' }[t] + ' · Thiết kế hệ thống tưới tự động';
+  document.title = { 'tinh-nhanh': 'Tính nhanh', 'mat-bang': 'Mặt bằng', 'mat-dung': 'Mặt đứng', 'so-do': 'Sơ đồ nguyên lý', 'mo-phong-3d': 'Mô phỏng 3D', 'hen-gio': 'Bộ hẹn giờ', 'thu-vien': 'Thư viện' }[t] + ' · Thiết kế hệ thống tưới tự động';
   document.dispatchEvent(new CustomEvent('tab:show', { detail: t }));
 }
 window.addEventListener('hashchange', () => { show(); window.scrollTo(0, 0); });
