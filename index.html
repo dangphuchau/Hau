@@ -114,6 +114,15 @@ details.fx summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px
 .fx dt{font-weight:600}.fx dd{margin:0;color:var(--mut)}
 .fx code{font-size:15px;color:var(--ink);background:var(--bg);padding:2px 6px;border-radius:6px}
 code{overflow-wrap:anywhere}
+.who{font-size:13px}.badge{display:inline-block;padding:1px 7px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;vertical-align:1px}.badge.ed{background:var(--warn)}
+.lcb{align-items:center;gap:6px}.lcb button{min-height:36px;padding:4px 10px;font-size:13px}.lc .price{font-weight:700}
+.mylib{align-items:center;gap:8px}
+dialog.edlg{width:min(760px,96vw);max-height:92vh;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:18px 20px}
+dialog.edlg::backdrop{background:rgba(5,15,25,.55)}
+dialog.edlg .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin:12px 0}
+dialog.edlg .w2{grid-column:span 2}@media(max-width:520px){dialog.edlg .w2{grid-column:auto}}
+button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+.xbar .pill{font-size:14px}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 .note{font-size:13px;color:var(--mut);margin-top:10px}
@@ -305,7 +314,7 @@ table.mini td{padding:5px 6px;font-size:13px}
       <section><h2>Từng nhánh</h2><p class="sub">Áp và lưu lượng béc ở đầu và cuối nhánh. “Tối đa” là số béc giữ chênh lệch ≤ 10% với áp đầu nhánh hiện tại. Các nhánh cùng khu chạy cùng số phút: nhánh dư nước thì giảm lưu lượng béc hoặc tách sang khu khác.</p><div class="scroll"><table class="stack" id="tbl"></table></div></section>
       <section><h2>Chọn bơm nào</h2><p class="sub" id="pumpSub"></p><div class="rows" id="pumps"></div></section>
       <section><h2>Lịch tưới 24 giờ</h2><p class="sub" id="tlSub"></p><div class="tl" id="tl"></div><div class="big" id="tot"></div></section>
-      <section><h2>Vật tư cần mua</h2><p class="sub">Ống đã cộng 10% dự phòng, làm tròn lên mét.</p><div class="scroll"><table class="stack" id="bom"></table></div></section>
+      <section><h2>Vật tư cần mua</h2><p class="sub">Ống đã cộng 10% dự phòng, làm tròn lên mét.</p><div class="btns" style="margin-bottom:10px"><button type="button" data-ex="q-xlsx">Xuất Excel khối lượng</button><button type="button" data-ex="q-csv">CSV</button></div><div class="scroll"><table class="stack" id="bom"></table></div></section>
       <section>
         <details class="fx">
           <summary>Công thức dùng trong mô hình</summary>
@@ -352,6 +361,15 @@ table.mini td{padding:5px 6px;font-size:13px}
         <select id="cadSample" style="width:auto;min-height:40px;font-size:14px" aria-label="Bản vẽ mẫu"></select>
         <button type="button" data-pcmd="copy">Sao chép</button><button type="button" data-pcmd="paste">Dán</button><button type="button" data-pcmd="clear">Bản vẽ mới</button>
       </div>
+      <div class="cadbar xbar" style="border-top:0"><span class="pill">Xuất hồ sơ:</span>
+        <button type="button" data-ex="plan-svg" title="Bản vẽ khổ A3, nét vector sắc nét, mở được bằng AutoCAD, Illustrator, Inkscape, trình duyệt">Bản vẽ SVG</button>
+        <button type="button" data-ex="plan-pdf" title="Mặt bằng A3 vector + sơ đồ nguyên lý + bảng khối lượng">PDF hồ sơ</button>
+        <button type="button" data-ex="docx" title="Thuyết minh Word: bản vẽ, sơ đồ, bảng khối lượng, khu tưới">Word</button>
+        <button type="button" data-ex="xlsx" title="Bảng tính khối lượng có công thức thành tiền">Excel khối lượng</button>
+        <button type="button" data-ex="csv">CSV</button>
+        <label style="font-size:14px">Tỉ lệ <select id="exScale" style="width:auto;min-height:40px;font-size:14px"><option value="0">Tự động</option><option>20</option><option>25</option><option>50</option><option>75</option><option>100</option><option>125</option><option>150</option><option>200</option><option>250</option><option>500</option></select></label>
+        <label style="font-size:14px">Tên công trình <input id="exName" style="width:200px;min-height:40px;font-size:14px" placeholder="Hệ thống tưới…"></label>
+      </div>
       <div class="cadctx" id="cadCtx"></div>
       <div class="canvas"><svg id="cad" role="application" aria-label="Bản vẽ mặt bằng"></svg>
         <div class="legend"><span><i style="background:#2fbf5b"></i>đủ áp</span><span><i style="background:#f0a400"></i>thiếu áp</span><span><i style="background:#e0352b"></i>không ra nước</span><span><i style="background:#c04fd8"></i>quá áp</span><span><i style="background:#9aa7b2"></i>khu đang tắt</span></div>
@@ -369,7 +387,7 @@ table.mini td{padding:5px 6px;font-size:13px}
 <section class="tab" id="tab-so-do" aria-label="Sơ đồ nguyên lý">
   <div class="pagehead band" style="padding-bottom:18px"><div class="wrap"><h2 class="h1">Sơ đồ nguyên lý</h2><p>Đường nước từ nguồn qua bơm, lọc, van tới từng khu và béc; nét tím đứt là dây điều khiển từ bộ hẹn giờ. Số ghi trên sơ đồ là áp tính được.</p></div></div>
   <div class="band" style="padding-top:16px"><div class="wide">
-    <div class="libbar"><span class="pill">Lấy dữ liệu từ:</span><button type="button" data-sch="plan" aria-pressed="true">Mặt bằng</button><button type="button" data-sch="quick" aria-pressed="false">Tính nhanh</button></div>
+    <div class="libbar"><span class="pill">Lấy dữ liệu từ:</span><button type="button" data-sch="plan" aria-pressed="true">Mặt bằng</button><button type="button" data-sch="quick" aria-pressed="false">Tính nhanh</button><span style="flex:1"></span><button type="button" data-ex="sch-svg">Xuất sơ đồ SVG</button><button type="button" data-ex="sch-pdf">Xuất sơ đồ PDF</button><button type="button" data-ex="sch-png">Ảnh PNG</button></div>
     <div class="schwrap"><svg id="prin" role="img" aria-label="Sơ đồ nguyên lý hệ thống tưới"></svg></div>
     <p class="note" id="prinNote"></p>
   </div></div>
@@ -395,6 +413,8 @@ table.mini td{padding:5px 6px;font-size:13px}
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="catalog.js"></script>
+<script src="brands.js"></script>
+<script src="userlib.js"></script>
 <script src="model.js"></script>
 <script src="network.js"></script>
 <script src="app.js"></script>
@@ -404,5 +424,6 @@ table.mini td{padding:5px 6px;font-size:13px}
 <script src="controller.js"></script>
 <script src="library.js"></script>
 <script src="view3d.js"></script>
+<script src="export.js"></script>
 </body>
 </html>

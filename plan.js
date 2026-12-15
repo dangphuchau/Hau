@@ -217,15 +217,17 @@ const FITG = {
   coupling: '<rect x="-5" y="-4" width="10" height="8" fill="none" stroke="#d4541b" stroke-width="2"/>', male: '<rect x="-4" y="-4" width="8" height="8" fill="#d4541b"/>', female: '<rect x="-4" y="-4" width="8" height="8" fill="none" stroke="#d4541b" stroke-width="2"/>',
   valve: '<path d="M-6 -4L6 4V-4L-6 4Z" fill="#d4541b"/>', start: '<circle r="3" fill="#111" stroke="#d4541b" stroke-width="1.5"/>', saddle: '<path d="M-5 0H5M0 0V-6" stroke="#d4541b" stroke-width="2.5"/>'
 };
-const pipeW = t => { const p = C.PIPES[t]; return p.group === 'micro' ? 1.6 : Math.max(2.2, p.od / 6.5); };
-const pipeCol = t => { const p = C.PIPES[t]; return /^pvc/.test(t) ? '#8d99a3' : /^ppr/.test(t) ? '#2e8b57' : /^pu/.test(t) ? '#4a90c2' : p.group === 'micro' ? '#111' : '#2a3a44'; };
+const pipeW = t => { const p = C.PIPES[t] || C.PIPES.pe16; return p.group === 'micro' ? 1.6 : Math.max(2.2, p.od / 6.5); };
+const pipeCol = t => { const p = C.PIPES[t] || C.PIPES.pe16, f = p.fam || t; return /^pvc/.test(f) ? '#8d99a3' : /^ppr/.test(f) ? '#2e8b57' : /^push/.test(f) ? '#4a90c2' : p.group === 'micro' ? '#111' : '#2a3a44'; };
 
-function render() {
-  const s = view.s, W = svg.clientWidth || 800, H = svg.clientHeight || 520, k = 1 / s;
-  const x0 = -view.tx / s, y0 = -view.ty / s, x1 = (W - view.tx) / s, y1 = (H - view.ty) / s;
+function render(ex) {
+  const V = ex || view, s = V.s, W = ex ? ex.W : svg.clientWidth || 800, H = ex ? ex.H : svg.clientHeight || 520, k = 1 / s;
+  const sel0 = sel, draft0 = draft, snap0 = snapR; if (ex) { sel = null; draft = null; snapR = null; }
+  try {
+  const x0 = -V.tx / s, y0 = -V.ty / s, x1 = (W - V.tx) / s, y1 = (H - V.ty) / s;
   const px = v => `transform="translate(${v[0]} ${v[1]}) scale(${k})"`;
-  let g = `<g transform="matrix(${s} 0 0 ${s} ${view.tx} ${view.ty})">`;
-  if (opt.L.grid) {
+  let g = `<g transform="matrix(${s} 0 0 ${s} ${V.tx} ${V.ty})">`;
+  if (opt.L.grid && !ex) {
     let st = opt.grid; while (st * s < 9) st *= st < 1 ? 5 : 2;
     let d1 = '', d2 = '';
     for (let x = Math.floor(x0 / st) * st; x <= x1; x += st) { if (Math.abs(x - Math.round(x)) < 1e-6) d2 += `M${x} ${y0}V${y1}`; else d1 += `M${x} ${y0}V${y1}`; }
@@ -310,7 +312,9 @@ function render() {
     if (draft && draft.pts && draft.pts.length && draft.kind !== 'rect') { const a = draft.pts[draft.pts.length - 1]; lab += ` · ${fm(Math.hypot(p[0] - a[0], p[1] - a[1]), 2)} m`; }
     g += `<g ${px(p)}>${sh}<text x="9" y="-8" class="t snapt">${esc(lab)}</text></g>`;
   }
+  if (ex) return g + '</g>';
   svg.innerHTML = g + '</g>';
+  } finally { if (ex) { sel = sel0; draft = draft0; snapR = snap0; } }
 }
 function itemLabel(it) {
   if (it.kind === 'pump') return (C.PUMPS[it.pump] || { name: 'Bơm' }).name.replace(/^Bơm /, 'Bơm ');
@@ -697,6 +701,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'o') { opt.ortho = !opt.ortho; $('#cadOrtho').checked = opt.ortho; toast('Thẳng góc: ' + (opt.ortho ? 'bật' : 'tắt')); }
   else if (k === 'f') fit();
 });
+document.addEventListener('lib:change', () => { bar(); calc(); });
 document.addEventListener('keyup', e => { if (e.key === 'Shift') shift = false; if (e.key === ' ') space = false; });
 
 function toast(m) { const t = $('#toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
@@ -705,5 +710,6 @@ $('#cadSample').innerHTML = '<option value="">Mở bản vẽ mẫu…</option>'
 const roP = new ResizeObserver(() => { if (!svg.clientWidth) return; if (!roP.done) { roP.done = 1; fit(); } else render(); }); roP.observe(svg);
 bar(); calc();
 window.addEventListener('pagehide', () => { try { localStorage.setItem(KEY, JSON.stringify(doc)); } catch (e) {} });
-window.TuoiPlan = { get doc() { return doc; }, get G() { return G; }, get R() { return R; }, get IRR() { return IRR; }, solve: active => G ? N.solve(G, active) : null, fit, useEmitter: k => { opt.em = k; setTool('emitter'); toast('Bấm lên bản vẽ để đặt béc; bắt điểm vào ống để nối'); }, openSample: k => { const s = SAMPLES[k]; if (s) { doc = s.make(); sel = null; changed(); fit(); } } };
+window.TuoiPlan = { drawExport: V => render(V), bounds, pipeCol, pipeW, icon: (k, it) => (ICON[k] || (() => ''))(it || {}), ST, get BOM() { return BOM; }, get FITS() { return FITS; }, get layers() { return opt.L; }, get zone() { return opt.zone; },
+  get doc() { return doc; }, get G() { return G; }, get R() { return R; }, get IRR() { return IRR; }, solve: active => G ? N.solve(G, active) : null, fit, useEmitter: k => { opt.em = k; setTool('emitter'); toast('Bấm lên bản vẽ để đặt béc; bắt điểm vào ống để nối'); }, openSample: k => { const s = SAMPLES[k]; if (s) { doc = s.make(); sel = null; changed(); fit(); } } };
 }

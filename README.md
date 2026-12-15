@@ -10,12 +10,13 @@ Gồm sáu thẻ:
 | **Sơ đồ nguyên lý** | Nguồn → bơm → lọc, van → ống góp → van từng khu → nhánh → khởi thủy, dây nối → béc → bịt cuối; dây điều khiển từ bộ hẹn giờ tới rơ-le bơm, van, cảm biến. Lấy từ mặt bằng hoặc từ thẻ tính nhanh. |
 | **Mô phỏng 3D** | Dựng mặt bằng thành 3D (three.js tải từ cdnjs khi mở thẻ). Hạt nước theo kiểu béc (phun mưa, xoay tia, cánh đập, phun sương, nhỏ giọt, sủi gốc) với tầm phun theo áp. Bản đồ lượng nước đã tưới (mm), tiến độ từng vùng và thời gian còn lại để đủ nước. Chạy theo khu hoặc theo lịch của bộ hẹn giờ. |
 | **Bộ hẹn giờ** | Mô phỏng bộ điều khiển các hãng phổ biến ở Việt Nam (Orbit B-hyve, Easy-Dial; Hunter X-Core, Hydrawise, NODE; Rain Bird ESP-TM2, RZXe; Gardena; Galcon; Tuya / Sonoff; timer cơ, điện tử, chu kỳ giây). Giới hạn số khu, chương trình, giờ bắt đầu, bước phút đúng theo máy; % theo mùa, cảm biến mưa, hoãn mưa, tưới tay; màn hình LCD, nhật ký, lịch tuần, nước và điện mỗi tháng; kiểm tra tương thích van (24VAC, 220V, 9V chốt, van gắn vòi) và bơm. |
-| **Thư viện** | Tra cứu ống (3/5, 4/7, 6, 8, PE 16–32, PVC 21–49, PPR), phụ kiện theo cỡ ống, béc kèm bán kính, kiểu phun và cây phù hợp, 30 máy bơm với đường đặc tính, bộ hẹn giờ, van, lọc, cảm biến, nhu cầu nước theo loại cây. |
+| **Thư viện** | Hơn 60 béc, 60 máy bơm, 30 loại ống, 30 bộ hẹn giờ, 60 van/lọc/cảm biến của các hãng Việt Nam (Bình Minh, Tiền Phong, Đệ Nhất, Dekko, MIHA, CADIVI…), Trung Quốc, Đài Loan, Nhật, Hàn, Thái, Israel (Netafim, Rivulis, NaanDanJain, Galcon, Bermad), Mỹ (Rain Bird, Hunter, Toro, Orbit, Rachio, Senninger, Franklin), Úc (Holman, Pope, Antelco, Davey), châu Âu (Gardena, Irritec, Pedrollo, Pentax, Grundfos, Wilo…). Lọc theo xuất xứ và hãng. **Sửa** thông số và giá của thiết bị có sẵn (khôi phục được), **nhân bản** hoặc **thêm thiết bị mới**, sửa giá họ phụ kiện; lưu trong trình duyệt, tính lại ngay ở mọi thẻ. Lưu thư viện ra tệp JSON và nhập lại (gộp hoặc thay). |
+| **Xuất hồ sơ** | Ở thẻ Mặt bằng: bản vẽ **SVG** vector khổ A3 có khung tên, chú thích, thước tỉ lệ (tự chọn hoặc 1:20…1:1000); **PDF** hồ sơ (mặt bằng và sơ đồ vector, bảng khối lượng, béc, vùng tưới, lưu ý; phông tiếng Việt nhúng sẵn); **Word** thuyết minh (.docx, hình vẽ kèm bản SVG vector); **Excel** khối lượng (.xlsx, cột thành tiền là công thức, cộng nhân công và VAT sửa được; thêm các trang béc, ống, vùng tưới, thông số); CSV. Ở thẻ Sơ đồ nguyên lý: SVG, PDF, PNG. Ở thẻ Tính nhanh: Excel, CSV. |
 
 ## Chạy
 
 Phục vụ thư mục bằng một máy chủ tĩnh bất kỳ (ví dụ `python3 -m http.server`) rồi mở `index.html`.
-Mọi thẻ trừ 3D chạy không cần mạng; thẻ 3D cần tải three.js r128 từ cdnjs. Dữ liệu tự lưu trong trình duyệt.
+Mọi thẻ trừ 3D chạy không cần mạng; thẻ 3D cần tải three.js r128 từ cdnjs. Xuất PDF, Word, Excel tải JSZip, jsPDF, jspdf-autotable, svg2pdf.js từ jsDelivr ở lần bấm đầu; xuất SVG, CSV không cần mạng. Dữ liệu tự lưu trong trình duyệt.
 
 Kiểm thử mô hình (Node ≥ 18):
 
@@ -28,11 +29,15 @@ npm test
 | Tệp | Nội dung |
 | --- | --- |
 | `catalog.js` | Thư viện thiết bị: ống, họ phụ kiện và tên phụ kiện theo cỡ, béc, bơm, bộ hẹn giờ, van, cảm biến, nguồn nước, bồn, nhu cầu nước của cây. |
+| `brands.js` | Thư viện mở rộng theo hãng và xuất xứ (ống, béc, bơm, bộ hẹn giờ, van, lọc, cảm biến). Thông số, giá là giá trị tham khảo. |
+| `userlib.js` | Thư viện của người dùng: sửa, thêm, xóa, khôi phục, nhập/xuất JSON; lưu `localStorage`, áp thẳng vào thư viện chung. |
+| `export.js` | Xuất SVG A3, PDF, DOCX, XLSX, CSV, PNG. Excel và Word tự ghi theo chuẩn Office Open XML (đóng gói bằng JSZip). |
+| `fonts/` | Be Vietnam Pro (SIL OFL 1.1, xem `fonts/OFL.txt`) nhúng vào PDF để hiển thị tiếng Việt. |
 | `model.js` | Mô hình thủy lực theo nhánh (thẻ Tính nhanh) và lịch tưới. Dùng được trong trình duyệt (`window.TuoiModel`) và Node. |
 | `network.js` | Mô hình mạng ống vẽ trên mặt bằng: dựng đồ thị, chia khu theo van, giải áp/lưu lượng, phụ kiện tự động, bóc vật tư, tóm tắt cho sơ đồ nguyên lý. |
 | `index.html`, `app.js` | Khung giao diện, chuyển thẻ, đồng hồ mô phỏng chung. |
 | `quick.js`, `plan.js`, `schematic.js`, `view3d.js`, `controller.js`, `library.js` | Giao diện từng thẻ. |
-| `test/*.test.js` | Kiểm tra cân bằng khối lượng, năng lượng, điểm làm việc, van giảm áp, lịch tưới; mạng ống khớp mô hình nhánh, phụ kiện, khu van, bồn mái tự chảy. |
+| `test/*.test.js` | Kiểm tra cân bằng khối lượng, năng lượng, điểm làm việc, van giảm áp, lịch tưới; mạng ống khớp mô hình nhánh, phụ kiện, khu van, bồn mái tự chảy; dữ liệu thư viện các hãng hợp lệ; sửa/thêm/khôi phục/nhập-xuất thư viện người dùng. |
 
 ### Mạng ống trên mặt bằng (`network.js`)
 

@@ -244,6 +244,7 @@ Sim.on(t => { if (visible || window.TuoiCtl.listeners) tick(t); });
 let visible = false;
 document.addEventListener('tab:show', e => { visible = e.detail === 'hen-gio'; if (visible) render(); });
 document.addEventListener('plan:calc', () => { if (visible) render(); });
+document.addEventListener('lib:change', () => { if (visible) render(); });
 window.TuoiCtl = {
   listeners: 0,
   ensure() { if (!info) { readPlan(); EV = schedule(); } },

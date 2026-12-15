@@ -372,7 +372,7 @@
     for (const [t, L] of len) add('Ống', PIPES[t].name, Math.ceil(L * 1.1), 'm', PIPES[t].price);
     for (const f of fits) add('Phụ kiện', f.name, f.count, 'cái', f.price);
     let stakes = 0, thread = 0, pvc = false;
-    for (const t of len.keys()) if (/^pvc/.test(t)) pvc = true;
+    for (const t of len.keys()) if (/^pvc/.test(PIPES[t].fam || t)) pvc = true;
     for (const f of fits) if (/ren/.test(f.name)) thread += f.count;
     for (const it of plan.items || []) {
       if (it.kind === 'emitter') {

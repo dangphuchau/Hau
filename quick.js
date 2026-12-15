@@ -444,6 +444,7 @@ function drawPlan() {
   $('#tot').innerHTML = `<div><b>${fm(T.Lday, 0)} L</b><span>nước mỗi ngày</span></div><div><b>${fm(T.m3month, 2)} m³</b><span>nước mỗi tháng</span></div><div><b>${fm(T.kWhMonth, 1)} kWh</b><span>điện bơm mỗi tháng</span></div><div><b class="acc">${fm(T.vndMonth, 0)} đ</b><span>chi phí mỗi tháng (${tap ? 'nước máy' : 'điện'})</span></div>`;
 }
 
+let lastBom = [];
 function drawBom() {
   const m = new Map(), add = (k, q, note) => { const x = m.get(k) || { q: 0, note }; x.q += q; m.set(k, x); };
   const pName = k => (M.PIPES[k] || M.PIPES.pe16).name;
@@ -471,11 +472,13 @@ function drawBom() {
   const timers = [...new Set(state.zones.map(z => z.timer))];
   timers.forEach(t => rows.push([(M.TIMERS[t] || M.TIMERS.digi).name, (t === 'ctrl' ? 1 : state.zones.filter(z => z.timer === t).length) + ' bộ', t === 'ctrl' ? `${nz} khu` : '']));
   if (state.src.kind === 'pump') rows.push([(state.src.pump === 'custom' ? 'Bơm tùy chỉnh' : M.PUMPS[state.src.pump].name), '1 cái', '']);
+  lastBom = rows;
   $('#bom').innerHTML = `<thead><tr><th>Vật tư</th><th>Số lượng</th><th>Ghi chú</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody>`;
 }
 
 const roS = new ResizeObserver(() => drawSchem()); roS.observe(schem);
 const roC = new ResizeObserver(() => { if (out) drawChart(); }); roC.observe(chart);
-window.TuoiQuick = { get state() { return state; }, get out() { return out; } };
+document.addEventListener('lib:change', () => { renderInputs(); calc(); });
+window.TuoiQuick = { get state() { return state; }, get out() { return out; }, get bom() { return lastBom; } };
 markPresets(); renderInputs(); calc();
 }
