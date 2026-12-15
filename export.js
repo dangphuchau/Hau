@@ -269,14 +269,15 @@ function bomRows() {
   const B = P().BOM; if (!B) return [];
   const order = ['Nguồn', 'Bơm', 'Thiết bị', 'Điều khiển', 'Ống', 'Phụ kiện', 'Béc', 'Điện', 'Vật tư phụ'];
   const ix = g => { const i = order.indexOf(g); return i < 0 ? 99 : i; };
-  return B.list.slice().sort((a, b) => ix(a.group) - ix(b.group)).map(r => ({ group: r.group, name: r.name, unit: r.unit, qty: r.qty, price: r.price || 0 }));
+  return B.list.slice().sort((a, b) => ix(a.group) - ix(b.group)).map(r => ({ group: r.group, name: r.name, unit: r.unit, qty: r.qty, price: r.price || 0, note: srcNote(r.name) }));
 }
-const NAMEDB = () => [C.PIPES, C.EMITTERS, C.PUMPS, C.EQUIP].flatMap(o => Object.values(o));
+const NAMEDB = () => [C.PIPES, C.EMITTERS, C.PUMPS, C.EQUIP, C.TIMERS].flatMap(o => Object.values(o));
+function srcNote(name) { const it = NAMEDB().find(x => x.name === name || (x.brand + ' – ' + x.name) === name); return it && it.src ? `${it.src}${it.url ? ' · ' + it.url : ''}` : ''; }
 function quickRows() {
   const Q = window.TuoiQuick, db = NAMEDB();
   return (Q && Q.bom || []).map(([name, q, note]) => {
     const m = String(q).match(/^([\d.,]+)\s*(.*)$/) || [0, '1', ''], it = db.find(x => x.name === name) || Object.values(C.TIMERS).find(t => t.name === name);
-    return { group: /^Ống|^Dây/.test(name) ? 'Ống' : /Béc|Phun|Nhỏ giọt/i.test(name) ? 'Béc' : 'Vật tư', name, unit: m[2] || 'cái', qty: parseFloat(m[1].replace(',', '.')) || 0, price: it && it.price || 0, note };
+    return { group: /^Ống|^Dây/.test(name) ? 'Ống' : /Béc|Phun|Nhỏ giọt/i.test(name) ? 'Béc' : 'Vật tư', name, unit: m[2] || 'cái', qty: parseFloat(m[1].replace(',', '.')) || 0, price: it && it.price || 0, note: [note, it && it.src ? it.src + (it.url ? ' · ' + it.url : '') : ''].filter(Boolean).join(' · ') };
   });
 }
 
@@ -330,7 +331,7 @@ function bomSheet(rows, title) {
   R.push([{ v: '', s: 3 }, { v: '', s: 3 }, { v: 'Nhân công lắp đặt (ước 25%)', s: 3 }, { v: '%', s: 3 }, { v: 25, s: 4 }, { v: '', s: 3 }, { f: `G${t}*E${t + 1}/100`, v: sum * 0.25, s: 4 }, { v: 'sửa tỉ lệ ở cột E', s: 3 }]);
   R.push([{ v: '', s: 3 }, { v: '', s: 3 }, { v: 'Thuế VAT', s: 3 }, { v: '%', s: 3 }, { v: 10, s: 4 }, { v: '', s: 3 }, { f: `(G${t}+G${t + 1})*E${t + 2}/100`, v: sum * 1.25 * 0.1, s: 4 }, { v: '', s: 3 }]);
   R.push([{ v: '', s: 6 }, { v: '', s: 6 }, { v: 'TỔNG CỘNG', s: 6 }, { v: '', s: 6 }, { v: '', s: 6 }, { v: '', s: 6 }, { f: `G${t}+G${t + 1}+G${t + 2}`, v: sum * 1.375, s: 7 }, { v: '', s: 6 }]);
-  return { name: 'Khối lượng', cols: [6, 13, 46, 8, 11, 14, 16, 26], rows: R, merges: ['A1:H1', 'A2:H2', 'A3:H3'], freeze: h0, heights: { 0: 24, [h0 - 1]: 30 } };
+  return { name: 'Khối lượng', cols: [6, 13, 46, 8, 11, 14, 16, 40], rows: R, merges: ['A1:H1', 'A2:H2', 'A3:H3'], freeze: h0, heights: { 0: 24, [h0 - 1]: 30 } };
 }
 function tableSheet(name, title, head, body, cols, fmt) {
   const R = [[{ v: title, s: 1 }], [{ v: project() + ' · ' + today(), s: 8 }], null, head.map(v => ({ v, s: 2 }))];

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const C = require('../brands.js');
+const C = require('../tuoicay.js');
 const N = require('../network.js');
 
 function loadUserlib(stored) {
@@ -52,6 +52,23 @@ test('ống và béc của hãng dùng được trong bộ giải mặt bằng',
   assert.equal(R.emitters.filter(e => e.st === 'ok').length, 8);
   const bom = N.bom(G, N.fittings(G));
   assert.ok(bom.list.some(r => r.name === C.PIPES[pipe].name));
+});
+
+test('thiết bị tuoicay.com: có nguồn, đường dẫn, ghi chú và dùng được trong bộ giải', () => {
+  const groups = [C.EMITTERS, C.TIMERS, C.PUMPS, C.PIPES, C.EQUIP].map(o => Object.values(o).filter(x => x.src === 'tuoicay.com'));
+  const all = groups.flat();
+  assert.ok(groups[0].length >= 30 && groups[1].length >= 30 && groups[2].length >= 15 && all.length >= 200, 'đủ thiết bị');
+  for (const x of all) { assert.match(x.url, /^https:\/\/tuoicay\.com\/san-pham\//); assert.ok(x.name); }
+  assert.ok(groups[0].every(e => e.note), 'béc nào cũng có ghi chú thông số');
+  const ceta = Object.keys(C.EMITTERS).find(k => C.EMITTERS[k].src && /Ceta 4L/.test(C.EMITTERS[k].name));
+  const ldpe = Object.keys(C.PIPES).find(k => C.PIPES[k].src && /16mm \(Black\)/.test(C.PIPES[k].name));
+  assert.ok(ceta && ldpe);
+  const items = [{ id: 's', kind: 'source', src: 'roof', water: 1, x: 0, y: 0, z: 3 }];
+  for (let i = 0; i < 10; i++) items.push({ id: 'e' + i, kind: 'emitter', em: ceta, x: 1 + i * 0.5, y: 0.3, z: 0.2 });
+  const G = N.build({ walls: [], areas: [], dims: [], notes: [], fits: {}, items, pipes: [{ id: 'l', type: ldpe, pts: [[0, 0, 3], [0, 0, 0.1], [6, 0, 0.1]] }] });
+  const R = N.solve(G);
+  assert.ok(R.ok);
+  for (const e of R.emitters) assert.ok(Math.abs(e.q - 4) < 0.01, 'béc bù áp Ceta 4L ra 4 L/h');
 });
 
 test('thư viện người dùng: sửa, khôi phục, thêm, xóa, nhập/xuất', () => {

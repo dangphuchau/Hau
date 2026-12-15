@@ -88,8 +88,9 @@ function nextAfter(t) {
 
 /* ---------- Giao diện ---------- */
 function timerOpts() {
-  const brands = [...new Set(Object.values(C.TIMERS).map(t => t.brand))];
-  return brands.map(b => `<optgroup label="${esc(b)}">${Object.entries(C.TIMERS).filter(([, t]) => t.brand === b).map(([k, t]) => `<option value="${k}"${k === st.model ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');
+  const g = t => t.brand + (t.src ? ' · ' + t.src : '');
+  const brands = [...new Set(Object.values(C.TIMERS).map(g))];
+  return brands.map(b => `<optgroup label="${esc(b)}">${Object.entries(C.TIMERS).filter(([, t]) => g(t) === b).map(([k, t]) => `<option value="${k}"${k === st.model ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');
 }
 function compat() {
   const t = T(), w = [];
@@ -154,7 +155,7 @@ function render() {
         <div class="zl" id="zl">${zonesUsed().map(z => `<span data-z="${esc(z.id)}">${esc(z.name)}</span>`).join('')}<span data-z="pump">Bơm</span></div>
       </div>
       ${t.seasonal ? `<label class="f u" style="margin-top:12px"><span>Điều chỉnh theo mùa (mùa khô 120%, mùa mưa 60%)</span><input type="number" id="ctlSeason" min="0" max="200" step="10" value="${st.seasonal}"><em>%</em></label>` : ''}
-      <p class="hint" style="margin-top:10px">${esc(t.feat.join(' · '))}. Nguồn ${esc(t.power)}, ngõ ra van ${esc(t.valve)}.</p>
+      <p class="hint" style="margin-top:10px">${esc(t.feat.join(' · '))}. Nguồn ${esc(t.power)}, ngõ ra van ${esc(t.valve)}.</p>${t.note ? `<p class="hint lnote">${esc(t.src || 'Ghi chú')}: ${esc(t.note)}</p>` : ''}
       ${w.length ? `<ul class="warn sm" style="margin-top:12px">${w.map(([l, x]) => `<li><b class="${{ bad: 'ba', warn: 'wa', info: 'ok' }[l]}">${{ bad: 'Lỗi', warn: 'Lưu ý', info: 'Tin' }[l]}</b><span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
     </div>
     <div>

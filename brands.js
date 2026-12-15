@@ -182,17 +182,8 @@
     tqStake:   eq('Hàng Trung Quốc', 'Trung Quốc', 'stake', 'Cọc cắm nhựa giữ dây 4 mm', { price: 500 })
   });
 
-  /* ---------- Bổ sung: JSC, Ceta, CoolNet, SpinNet, Shrubbler, Buddy, Galcon, ống LDPE ---------- */
-  // JSC, Ceta: chưa có catalogue công khai; thông số là giá trị điển hình của loại béc tương ứng, sửa lại theo nhãn sản phẩm.
+  /* ---------- Bổ sung: CoolNet, SpinNet, Shrubbler, Buddy, Galcon, ống LDPE ---------- */
   add(C.EMITTERS, {
-    jscSpray360:  em('JSC', 'Chưa xác định', 'JSC béc phun mưa 360° ren 21', 'Phun mưa', 'spray', { qn: 300, pn: 2, pmin: 1, pmax: 3.5, r: 3, conn: 'thread', h: 0.5, arc: 360, price: 15000, plants: ['Bãi cỏ nhỏ', 'Bồn hoa', 'Rau màu'] }),
-    jscSpray180:  em('JSC', 'Chưa xác định', 'JSC béc phun mưa 180° ren 21', 'Phun mưa', 'spray', { qn: 160, pn: 2, pmin: 1, pmax: 3.5, r: 3, conn: 'thread', h: 0.5, arc: 180, price: 15000, plants: ['Bồn hoa sát tường', 'Thảm cỏ dải hẹp'] }),
-    jscRotor:     em('JSC', 'Chưa xác định', 'JSC béc xoay tia 360° ren 21', 'Phun mưa', 'rotor', { qn: 450, pn: 2.5, pmin: 1.5, pmax: 4, r: 6, conn: 'thread', h: 0.6, arc: 360, price: 25000, plants: ['Bãi cỏ', 'Vườn rau', 'Cây cảnh'] }),
-    jscMini:      em('JSC', 'Chưa xác định', 'JSC béc phun mini cắm cọc 4 ly', 'Phun mưa', 'spray', { qn: 40, pn: 1.5, pmin: 1, pmax: 3, r: 1, h: 0.3, arc: 360, price: 3000, plants: ['Luống rau', 'Chậu lớn', 'Bồn hoa'] }),
-    cetaSpray:    em('Ceta', 'Chưa xác định', 'Ceta béc phun mưa 360° nối ống 4 ly', 'Phun mưa', 'spray', { qn: 60, pn: 1.5, pmin: 1, pmax: 3, r: 1.5, h: 0.3, arc: 360, price: 4000, plants: ['Luống rau', 'Bồn hoa', 'Chậu lớn'] }),
-    cetaRotor:    em('Ceta', 'Chưa xác định', 'Ceta béc xoay tia cánh bướm ren 21', 'Phun mưa', 'rotor', { qn: 400, pn: 2.5, pmin: 1.5, pmax: 4, r: 5, conn: 'thread', h: 0.6, arc: 360, price: 18000, plants: ['Bãi cỏ', 'Vườn cây ăn trái'] }),
-    cetaMist:     em('Ceta', 'Chưa xác định', 'Ceta béc phun sương 4 hướng', 'Phun sương', 'mist', { qn: 28, pn: 3.5, pmin: 2.5, pmax: 5, r: 1, h: 2, price: 12000, plants: ['Nhà lan', 'Cây giống', 'Làm mát'] }),
-    cetaDrip:     em('Ceta', 'Chưa xác định', 'Ceta đầu nhỏ giọt 8 tia điều chỉnh', 'Nhỏ giọt', 'drip', { qn: 20, pn: 1, pmin: 0.5, pmax: 2.5, r: 0.35, price: 2000, plants: ['Chậu lớn', 'Gốc cây'] }),
     nfCoolnet75:  em('Netafim', 'Israel', 'Netafim CoolNet Pro phun sương 4 × 7,5 L/h', 'Phun sương', 'mist', { qn: 30, pn: 4, pmin: 3, pmax: 5, r: 1.3, h: 2, price: 65000, plants: ['Nhà lan', 'Nhà màng', 'Làm mát chuồng trại'] }),
     nfCoolnet14:  em('Netafim', 'Israel', 'Netafim CoolNet Pro phun sương 4 × 14 L/h', 'Phun sương', 'mist', { qn: 56, pn: 4, pmin: 3, pmax: 5, r: 1.5, h: 2.2, price: 65000, plants: ['Làm mát nhà màng', 'Vườn ươm'] }),
     nfCoolnet2:   em('Netafim', 'Israel', 'Netafim CoolNet Pro phun sương 2 × 7,5 L/h', 'Phun sương', 'mist', { qn: 15, pn: 4, pmin: 3, pmax: 5, r: 1, h: 2, price: 55000, plants: ['Lối hẹp nhà lan', 'Kệ cây giống'] }),
@@ -226,7 +217,6 @@
     metLdpe16:    pipe('Metzer', 'Israel', 'Ống LDPE 16 mm Metzer', 16, 13.8, 'pe16', 'lateral', 'nối gai/khóa ren', 6000, '#151515'),
     metLdpe20:    pipe('Metzer', 'Israel', 'Ống LDPE 20 mm Metzer', 20, 17.4, 'pe20', 'lateral', 'nối gai/khóa ren', 8500, '#151515')
   });
-  if (!ORIGINS.includes('Chưa xác định')) ORIGINS.splice(ORIGINS.length - 1, 0, 'Chưa xác định');
 
   C.ORIGINS = ORIGINS;
   return C;

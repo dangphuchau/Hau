@@ -30,6 +30,7 @@ npm test
 | --- | --- |
 | `catalog.js` | Thư viện thiết bị: ống, họ phụ kiện và tên phụ kiện theo cỡ, béc, bơm, bộ hẹn giờ, van, cảm biến, nguồn nước, bồn, nhu cầu nước của cây. |
 | `brands.js` | Thư viện mở rộng theo hãng và xuất xứ (ống, béc, bơm, bộ hẹn giờ, van, lọc, cảm biến). Thông số, giá là giá trị tham khảo. |
+| `tuoicay.js` | Thiết bị theo danh mục tuoicay.com (béc, bộ điều khiển Galcon/Orbit, bơm, ống, lọc, van, cảm biến, phụ kiện, bộ tưới trọn gói, dụng cụ, vòi xịt, tủ điện). Mỗi thiết bị có `src`, `url`, `note` (thông số ghi trên trang) để nhận ra khi chọn; lọc riêng bằng ô “Chỉ hàng tuoicay.com”. |
 | `userlib.js` | Thư viện của người dùng: sửa, thêm, xóa, khôi phục, nhập/xuất JSON; lưu `localStorage`, áp thẳng vào thư viện chung. |
 | `export.js` | Xuất SVG A3, PDF, DOCX, XLSX, CSV, PNG. Excel và Word tự ghi theo chuẩn Office Open XML (đóng gói bằng JSZip). |
 | `fonts/` | Be Vietnam Pro (SIL OFL 1.1, xem `fonts/OFL.txt`) nhúng vào PDF để hiển thị tiếng Việt. |

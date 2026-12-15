@@ -354,10 +354,11 @@ let sideTab = 'prop';
 const F = (lbl, f, v, o = {}) => `<label class="f${o.w2 ? ' w2' : ''}${o.u ? ' u' : ''}"><span>${lbl}</span><input data-f="${f}" type="${o.type || 'number'}" step="any" value="${esc(v == null ? '' : v)}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}>${o.u ? `<em>${o.u}</em>` : ''}</label>`;
 const S = (lbl, f, v, opts, o = {}) => `<label class="f${o.w2 ? ' w2' : ''}"><span>${lbl}</span><select data-f="${f}">${opts.map(x => x.g ? `<optgroup label="${esc(x.g)}">${x.o.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>` : `<option value="${esc(x[0])}"${String(x[0]) === String(v) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select></label>`;
 const pipeOpts = () => [{ g: 'Dây nối béc', o: Object.entries(C.PIPES).filter(([, p]) => p.group === 'micro').map(([k, p]) => [k, p.name]) }, { g: 'Ống nhánh, ống chính', o: Object.entries(C.PIPES).filter(([, p]) => p.group !== 'micro').map(([k, p]) => [k, p.name]) }];
-const emOpts = () => { const g = {}; for (const [k, e] of Object.entries(C.EMITTERS)) (g[e.cat] = g[e.cat] || []).push([k, e.name]); return Object.entries(g).map(([c, o]) => ({ g: c, o })); };
-const pumpOpts = () => Object.entries(C.PUMP_TYPES).map(([t, n]) => ({ g: n, o: Object.entries(C.PUMPS).filter(([, p]) => p.type === t).map(([k, p]) => [k, `${p.name} · ${p.hmax} m · ${p.qmax} L/ph`]) })).filter(x => x.o.length);
-const timerOpts = () => [...new Set(Object.values(C.TIMERS).map(t => t.brand))].map(b => ({ g: b, o: Object.entries(C.TIMERS).filter(([, t]) => t.brand === b).map(([k, t]) => [k, t.name]) }));
-const eqOpts = kind => Object.entries(C.EQUIP).filter(([, e]) => e.kind === kind).map(([k, e]) => [k, e.name]);
+const srcTag = o => o.src ? ` · ${o.src}` : '';
+const emOpts = () => { const g = {}; for (const [k, e] of Object.entries(C.EMITTERS)) { const c = e.cat + srcTag(e); (g[c] = g[c] || []).push([k, e.name]); } return Object.entries(g).map(([c, o]) => ({ g: c, o })); };
+const pumpOpts = () => Object.entries(C.PUMP_TYPES).flatMap(([t, n]) => [null, 'tuoicay.com'].map(src => ({ g: n + (src ? ' · ' + src : ''), o: Object.entries(C.PUMPS).filter(([, p]) => p.type === t && (p.src || null) === src).map(([k, p]) => [k, `${p.name} · ${p.hmax} m · ${p.qmax} L/ph`]) }))).filter(x => x.o.length);
+const timerOpts = () => [...new Set(Object.values(C.TIMERS).map(t => t.brand + srcTag(t)))].map(b => ({ g: b, o: Object.entries(C.TIMERS).filter(([, t]) => t.brand + srcTag(t) === b).map(([k, t]) => [k, t.name]) }));
+const eqOpts = kind => Object.entries(C.EQUIP).filter(([, e]) => e.kind === kind).map(([k, e]) => [k, e.name + srcTag(e)]);
 
 function renderSide() {
   const tabs = [['prop', 'Thuộc tính'], ['res', 'Kết quả'], ['fit', 'Phụ kiện']];
@@ -431,6 +432,8 @@ function itemHTML(o) {
     if (eq && eq.minP != null) h += `<p class="hint w2">Cần chênh áp ≥ ${fm(eq.minP, 1)} bar để mở · điện ${esc(eq.power)}.</p>`;
     h += `<p class="hint w2">Đặt thiết bị nằm trên đường ống (bắt điểm “trên ống”).</p>`;
   }
+  const spec = o.kind === 'emitter' ? C.EMITTERS[o.em] : o.kind === 'pump' ? C.PUMPS[o.pump] : o.kind === 'timer' ? C.TIMERS[o.timer] : C.EQUIP[o.model];
+  if (spec && (spec.note || spec.src)) h += `<p class="hint w2 lnote"><b>${esc(spec.src || 'Ghi chú')}</b>${spec.note ? ': ' + esc(spec.note) : ''}${spec.url && /^https:\/\//.test(spec.url) ? ` · <a href="${esc(spec.url)}" target="_blank" rel="noopener noreferrer">trang sản phẩm ↗</a>` : ''}</p>`;
   return h + F('Nhãn', 'label', o.label || '', { type: 'text', w2: 1 });
 }
 function nodeHTML() {
@@ -650,7 +653,7 @@ function bar() {
   else h = `<span class="hint">Chọn đối tượng để sửa thuộc tính; bấm vào điểm nối (dấu cam) để chọn co, tê, bịt.</span>`;
   ctx.innerHTML = h + `<label>Cao độ nền <input id="cadBase" type="number" step="0.1" value="${opt.base}" style="width:70px"> m</label>`;
 }
-const emHint = k => { const e = C.EMITTERS[k]; return e ? `${C.PATTERNS[e.pat]}${e.r ? ', R ' + fm(e.r, 1) + ' m' : ''} · hợp: ${e.plants.slice(0, 3).join(', ')}` : ''; };
+const emHint = k => { const e = C.EMITTERS[k]; return e ? `${C.PATTERNS[e.pat]}${e.r ? ', R ' + fm(e.r, 1) + ' m' : ''} · hợp: ${e.plants.slice(0, 3).join(', ')}${e.note ? ` · ${e.src || 'ghi chú'}: ${e.note}` : ''}` : ''; };
 function setTool(t) { if (draft) finish(); tool = t; draft = null; bar(); render(); status(); }
 document.querySelector('#tab-mat-bang').addEventListener('click', e => {
   const b = e.target.closest('[data-tool]'); if (b) { setTool(b.dataset.tool); return; }

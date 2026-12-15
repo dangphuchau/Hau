@@ -11,15 +11,17 @@
 
   const opt = o => Object.entries(o).map(([k, v]) => [k, v]);
   const origins = () => C.ORIGINS || ['Phổ thông'];
-  const EQ_KINDS = { filter: 'Lọc', valve: 'Van điện từ', ball: 'Van khóa tay', check: 'Van một chiều', prv: 'Van giảm áp', air: 'Van xả khí', gauge: 'Đồng hồ áp', psw: 'Rơ-le áp', tankP: 'Bình tích áp', float: 'Phao', sensor: 'Cảm biến', venturi: 'Châm phân', meter: 'Đồng hồ nước', box: 'Hộp van', wire: 'Dây điện', stake: 'Cọc cắm' };
+  const EQ_KINDS = { filter: 'Lọc', valve: 'Van điện từ', ball: 'Van khóa tay', check: 'Van một chiều', prv: 'Van giảm áp', air: 'Van xả khí', gauge: 'Đồng hồ áp', psw: 'Rơ-le áp', tankP: 'Bình tích áp', float: 'Phao', sensor: 'Cảm biến', venturi: 'Châm phân', meter: 'Đồng hồ nước', box: 'Hộp van', wire: 'Dây điện', stake: 'Cọc cắm', seq: 'Van chia khu thủy lực', panel: 'Tủ điện', kit: 'Bộ tưới trọn gói', part: 'Phụ kiện lắp đặt', tool: 'Dụng cụ thi công', hose: 'Vòi xịt, súng tưới tay' };
   // Trường nhập cho từng nhóm: [khóa, nhãn, kiểu, tùy chọn/đơn vị]
   const common = [['name', 'Tên thiết bị', 'text'], ['brand', 'Hãng', 'text'], ['origin', 'Xuất xứ', 'list', origins], ['price', 'Đơn giá', 'num', 'đ']];
+  // ghi chú nhận biết thiết bị: nguồn (trang bán), đường dẫn sản phẩm, thông số ghi trên trang
+  const info = [['src', 'Nguồn / nơi bán', 'text'], ['url', 'Đường dẫn sản phẩm', 'text'], ['note', 'Ghi chú nhận biết (thông số trên trang bán, mã hàng…)', 'note']];
   const SCHEMA = {
     pipe: [...common,
       ['od', 'Đường kính ngoài', 'num', 'mm'], ['id', 'Đường kính trong', 'num', 'mm'],
       ['group', 'Nhóm', 'sel', () => [['micro', 'Dây nối béc'], ['lateral', 'Ống nhánh'], ['main', 'Ống chính']]],
       ['fam', 'Họ phụ kiện', 'sel', () => Object.entries(C.FAM).map(([k, f]) => [k, `${f.size} – ${f.label}`])],
-      ['join', 'Kiểu nối', 'text'], ['eps', 'Độ nhám', 'num', 'mm'], ['col', 'Màu trên bản vẽ', 'color']],
+      ['join', 'Kiểu nối', 'text'], ['eps', 'Độ nhám', 'num', 'mm'], ['col', 'Màu trên bản vẽ', 'color'], ...info],
     em: [...common,
       ['cat', 'Nhóm', 'sel', () => [...new Set(Object.values(C.EMITTERS).map(e => e.cat))].map(c => [c, c])],
       ['pat', 'Kiểu tưới', 'sel', () => opt(C.PATTERNS)],
@@ -27,21 +29,21 @@
       ['pc', 'Bù áp', 'chk'], ['pmin', 'Áp tối thiểu', 'num', 'bar'], ['pmax', 'Áp tối đa', 'num', 'bar'],
       ['r', 'Bán kính tưới', 'num', 'm'], ['arc', 'Góc phun', 'num', '°'], ['h', 'Cao hơn ống', 'num', 'm'],
       ['conn', 'Kiểu nối', 'sel', () => [['barb4', 'Gai 4 ly qua dây 4/7'], ['push6', 'Cắm nhanh 6 mm'], ['inline', 'Liền trong ống (dây nhỏ giọt)'], ['thread', 'Ren 1/2" trên tê ren']]],
-      ['plants', 'Cây phù hợp (cách nhau bằng dấu phẩy)', 'list-text']],
+      ['plants', 'Cây phù hợp (cách nhau bằng dấu phẩy)', 'list-text'], ...info],
     pump: [...common,
       ['type', 'Loại bơm', 'sel', () => opt(C.PUMP_TYPES)],
       ['hmax', 'Cột áp tối đa', 'num', 'm'], ['qmax', 'Lưu lượng tối đa', 'num', 'L/ph'], ['w', 'Công suất', 'num', 'W'],
-      ['volt', 'Điện áp', 'text'], ['n', 'Số mũ đường cong n', 'num', ''], ['suct', 'Tự hút sâu', 'num', 'm'], ['sub', 'Bơm đặt chìm', 'chk']],
+      ['volt', 'Điện áp', 'text'], ['n', 'Số mũ đường cong n', 'num', ''], ['suct', 'Tự hút sâu', 'num', 'm'], ['sub', 'Bơm đặt chìm', 'chk'], ...info],
     timer: [['brand', 'Hãng', 'text'], ['name', 'Tên', 'text'], ['origin', 'Xuất xứ', 'list', origins], ['price', 'Đơn giá', 'num', 'đ'],
       ['zones', 'Số khu', 'num', ''], ['prog', 'Số chương trình', 'num', ''], ['starts', 'Giờ bắt đầu / chương trình', 'num', ''],
       ['step', 'Bước thời gian', 'num', 'phút'], ['min', 'Thời gian tối thiểu', 'num', 'phút'],
       ['power', 'Nguồn', 'text'], ['valve', 'Ngõ ra van', 'sel', () => [['relay', 'Rơ-le 220V'], ['24VAC', '24VAC'], ['9V latching', 'Van chốt 9V'], ['built-in', 'Van gắn vòi có sẵn']]],
       ['cycle', 'Timer chu kỳ giây', 'chk'], ['wifi', 'Wi-Fi / app', 'chk'], ['seasonal', '% theo mùa', 'chk'], ['rain', 'Cảm biến mưa', 'chk'], ['pump', 'Rơ-le khởi động bơm', 'chk'], ['tap', 'Gắn vòi nước', 'chk'],
-      ['feat', 'Tính năng (cách nhau bằng dấu phẩy)', 'list-text']],
+      ['feat', 'Tính năng (cách nhau bằng dấu phẩy)', 'list-text'], ...info],
     eq: [...common,
       ['kind', 'Loại', 'sel', () => opt(EQ_KINDS)],
       ['dp', 'Tổn thất áp', 'num', 'm'], ['q0', 'tại lưu lượng', 'num', 'L/h'], ['minP', 'Áp tối thiểu để mở', 'num', 'bar'],
-      ['set', 'Áp đặt (van giảm áp)', 'num', 'bar'], ['power', 'Điện cuộn hút', 'text']],
+      ['set', 'Áp đặt (van giảm áp)', 'num', 'bar'], ['power', 'Điện cuộn hút', 'text'], ...info],
     fam: [['label', 'Tên họ phụ kiện', 'text'], ['size', 'Cỡ ghi trên tên', 'text'], ['brand', 'Hãng', 'text'], ['base', 'Giá co 90° (các loại khác tính theo hệ số)', 'num', 'đ']]
   };
   const NEW = {

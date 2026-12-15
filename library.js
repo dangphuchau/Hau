@@ -7,7 +7,7 @@ const fm = (v, d) => M.fmt(v, d == null ? 1 : d);
 const money = v => v ? fm(v, 0) + ' đ' : '–';
 const root = $('#lib');
 const CATS = [['em', 'Béc tưới'], ['pump', 'Máy bơm'], ['pipe', 'Ống'], ['fit', 'Phụ kiện'], ['timer', 'Bộ hẹn giờ'], ['eq', 'Van, lọc, cảm biến'], ['plant', 'Cây → béc']];
-let cat = 'em', q = '', fitPipe = 'pe16', origin = '', mine = false;
+let cat = 'em', q = '', fitPipe = 'pe16', origin = '', mine = false, srcF = '';
 
 function emIcon(e) {
   const r = Math.min(28, 6 + (e.r || 0.2) * 6), arc = e.arc || 360, c = 'var(--blue)';
@@ -26,9 +26,11 @@ function pumpCurve(p) {
   for (let i = 0; i <= 20; i++) { const Q = p.qmax * i / 20; pts.push([i / 20 * W, H - 4 - (M.pumpHead(p, Q * 60) / p.hmax) * (H - 10)]); }
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${H - 4}H${W}M0 0V${H - 4}" stroke="var(--line)"/><path d="M${pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="var(--blue)" stroke-width="2"/><text x="4" y="11" font-size="10" fill="var(--mut)">${esc(p.hmax)} m</text><text x="${W - 4}" y="${H - 8}" font-size="10" fill="var(--mut)" text-anchor="end">${esc(p.qmax)} L/ph</text></svg>`;
 }
-const match = (o, ...xs) => (!origin || (o.origin || 'Phổ thông') === origin) && (!mine || U.isUser(cat, o.key) || U.isEdited(cat, o.key)) && (!q || [o.name, o.brand, o.origin, ...xs].join(' ').toLowerCase().includes(q));
-const who = (c, o) => `<div class="k who">${(o.brand || 'Phổ thông') === 'Phổ thông' && (o.origin || 'Phổ thông') === 'Phổ thông' ? 'Hàng phổ thông' : esc(o.brand || 'Phổ thông') + ' · ' + esc(o.origin || 'Phổ thông')}${U.isUser(c, o.key) ? ' <b class="badge">của tôi</b>' : U.isEdited(c, o.key) ? ' <b class="badge ed">đã sửa</b>' : ''}</div>`;
-const tools = (c, k, extra) => `<div class="price">${money(C[{ em: 'EMITTERS', pump: 'PUMPS', pipe: 'PIPES', timer: 'TIMERS', eq: 'EQUIP' }[c]][k].price)}</div><div class="btns lcb">${extra || ''}<button type="button" data-ed="${c}:${k}">Sửa</button><button type="button" data-dup="${c}:${k}" title="Nhân bản thành thiết bị mới">Nhân bản</button></div>`;
+const match = (o, ...xs) => (!origin || (o.origin || 'Phổ thông') === origin) && (!srcF || (srcF === '_none' ? !o.src : o.src === srcF)) && (!mine || U.isUser(cat, o.key) || U.isEdited(cat, o.key)) && (!q || [o.name, o.brand, o.origin, o.src, o.note, ...xs].join(' ').toLowerCase().includes(q));
+const who = (c, o) => `<div class="k who">${(o.brand || 'Phổ thông') === 'Phổ thông' && (o.origin || 'Phổ thông') === 'Phổ thông' ? 'Hàng phổ thông' : esc(o.brand || 'Phổ thông') + ' · ' + esc(o.origin || 'Phổ thông')}${o.src ? ` <b class="badge src">${esc(o.src)}</b>` : ''}${U.isUser(c, o.key) ? ' <b class="badge">của tôi</b>' : U.isEdited(c, o.key) ? ' <b class="badge ed">đã sửa</b>' : ''}</div>${noteHTML(o)}`;
+const noteHTML = o => (o.note ? `<div class="k lnote">${esc(o.note)}</div>` : '') + (o.url && /^https:\/\//.test(o.url) ? `<a class="k lurl" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Xem trang sản phẩm${o.src ? ' trên ' + esc(o.src) : ''} ↗</a>` : '');
+const sources = () => [...new Set([C.PIPES, C.EMITTERS, C.PUMPS, C.TIMERS, C.EQUIP].flatMap(x => Object.values(x).map(o => o.src).filter(Boolean)))];
+const tools = (c, k, extra) => `${(it => `<div class="price">${!it.price && it.src ? 'Giá: liên hệ' : money(it.price)}</div>`)(C[{ em: 'EMITTERS', pump: 'PUMPS', pipe: 'PIPES', timer: 'TIMERS', eq: 'EQUIP' }[c]][k])}<div class="btns lcb">${extra || ''}<button type="button" data-ed="${c}:${k}">Sửa</button><button type="button" data-dup="${c}:${k}" title="Nhân bản thành thiết bị mới">Nhân bản</button></div>`;
 function cards() {
   let h = '';
   if (cat === 'em') {
@@ -59,7 +61,7 @@ function cards() {
   } else if (cat === 'eq') {
     for (const [kind, kn] of Object.entries(U.EQ_KINDS)) {
       const L = Object.entries(C.EQUIP).filter(([, e]) => e.kind === kind && match(e, kn));
-      if (L.length) h += `<h3 class="lh">${esc(kn)}</h3>` + L.map(([k, e]) => `<div class="lc"><h4>${esc(e.name)}</h4>${who('eq', e)}<div class="k">${e.dp ? `Tổn thất ${fm(e.dp, 1)} m ở ${fm(e.q0 / 60, 0)} L/ph` : 'Không tính tổn thất'}${e.minP != null ? ` · cần ≥ ${fm(e.minP, 1)} bar` : ''}${e.set ? ` · áp đặt ${fm(e.set, 2)} bar` : ''}${e.power ? ` · ${esc(e.power)}` : ''}</div>${tools('eq', k)}</div>`).join('');
+      if (L.length) h += `<h3 class="lh">${esc(kn)}</h3>` + L.map(([k, e]) => `<div class="lc"><h4>${esc(e.name)}</h4>${who('eq', e)}<div class="k">${['kit', 'part', 'tool', 'hose', 'panel'].includes(e.kind) ? esc(U.EQ_KINDS[e.kind]) : e.dp ? `Tổn thất ${fm(e.dp, 1)} m ở ${fm(e.q0 / 60, 0)} L/ph` : 'Không tính tổn thất'}${e.minP != null ? ` · cần ≥ ${fm(e.minP, 1)} bar` : ''}${e.set ? ` · áp đặt ${fm(e.set, 2)} bar` : ''}${e.power ? ` · ${esc(e.power)}` : ''}</div>${tools('eq', k)}</div>`).join('');
     }
   } else if (cat === 'plant') {
     for (const n of C.NEEDS) if (!q || n.name.toLowerCase().includes(q)) {
@@ -78,6 +80,7 @@ function render() {
   const editable = ['em', 'pump', 'pipe', 'timer', 'eq'].includes(cat);
   root.innerHTML = `<div class="libbar"><input type="search" id="libQ" placeholder="Tìm: lan, bãi cỏ, Netafim, Hunter, 16 mm…" value="${esc(q)}" aria-label="Tìm trong thư viện">
       <select id="libOrigin" aria-label="Xuất xứ" style="width:auto"><option value="">Mọi xuất xứ</option>${(C.ORIGINS || []).map(o => `<option${o === origin ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
+      <select id="libSrc" aria-label="Nguồn thiết bị" style="width:auto"><option value="">Mọi nguồn</option>${sources().map(o => `<option value="${esc(o)}"${o === srcF ? ' selected' : ''}>Chỉ hàng ${esc(o)}</option>`).join('')}<option value="_none"${srcF === '_none' ? ' selected' : ''}>Thư viện chung</option></select>
       <label class="c" style="min-height:44px"><input type="checkbox" id="libMine"${mine ? ' checked' : ''}> Chỉ thiết bị của tôi / đã sửa</label></div>
     <div class="libbar">${CATS.map(([k, t]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${t}</button>`).join('')}</div>
     <div class="libbar mylib"><span class="hint" id="libCount">${counts()}</span><span style="flex:1"></span>${editable ? `<button type="button" class="pri" data-new="${cat}">Thêm ${esc(U.NAME[cat].toLowerCase())} mới</button>` : ''}<button type="button" data-lib="export">Lưu thư viện ra tệp</button><button type="button" data-lib="copy">Sao chép thư viện</button><button type="button" data-lib="import">Nhập thư viện</button></div>
@@ -101,6 +104,7 @@ function openEditor(c, key, copyFrom) {
     if (t === 'sel') return `<label class="f"><span>${esc(lbl)}</span><select data-k="${k}">${extra().map(([a, b]) => `<option value="${esc(a)}"${String(a) === String(v) ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>`;
     if (t === 'list') return `<label class="f"><span>${esc(lbl)}</span><input data-k="${k}" list="dl-${k}" value="${esc(v || '')}"><datalist id="dl-${k}">${extra().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>`;
     if (t === 'color') return `<label class="f"><span>${esc(lbl)}</span><input type="color" data-k="${k}" value="${esc(/^#[0-9a-f]{6}$/i.test(v || '') ? v : '#222222')}"></label>`;
+    if (t === 'note') return `<label class="f w2" style="grid-column:1/-1"><span>${esc(lbl)}</span><textarea data-k="${k}" rows="3">${esc(v || '')}</textarea></label>`;
     if (t === 'list-text') return `<label class="f w2"><span>${esc(lbl)}</span><input data-k="${k}" value="${esc((v || []).join(', '))}"></label>`;
     if (t === 'num') return `<label class="f u"><span>${esc(lbl)}</span><input type="number" step="any" inputmode="decimal" data-k="${k}" value="${esc(v == null ? '' : v)}"><em>${esc(extra || '')}</em></label>`;
     return `<label class="f${k === 'name' || k === 'label' ? ' w2' : ''}"><span>${esc(lbl)}</span><input data-k="${k}" value="${esc(v == null ? '' : v)}"></label>`;
@@ -141,6 +145,7 @@ function toast(m) { const t = $('#toast'); if (!t) return; t.textContent = m; t.
 root.addEventListener('input', e => { if (e.target.id === 'libQ') { q = e.target.value.trim().toLowerCase(); refreshCards(); } });
 root.addEventListener('change', e => {
   if (e.target.id === 'libOrigin') { origin = e.target.value; refreshCards(); }
+  if (e.target.id === 'libSrc') { srcF = e.target.value; refreshCards(); }
   if (e.target.id === 'libMine') { mine = e.target.checked; refreshCards(); }
   if (e.target.id === 'libFile' && e.target.files[0]) { const r = new FileReader(); r.onload = () => { $('#libImpTxt').value = r.result; }; r.readAsText(e.target.files[0]); }
 });
