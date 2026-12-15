@@ -182,6 +182,52 @@
     tqStake:   eq('Hàng Trung Quốc', 'Trung Quốc', 'stake', 'Cọc cắm nhựa giữ dây 4 mm', { price: 500 })
   });
 
+  /* ---------- Bổ sung: JSC, Ceta, CoolNet, SpinNet, Shrubbler, Buddy, Galcon, ống LDPE ---------- */
+  // JSC, Ceta: chưa có catalogue công khai; thông số là giá trị điển hình của loại béc tương ứng, sửa lại theo nhãn sản phẩm.
+  add(C.EMITTERS, {
+    jscSpray360:  em('JSC', 'Chưa xác định', 'JSC béc phun mưa 360° ren 21', 'Phun mưa', 'spray', { qn: 300, pn: 2, pmin: 1, pmax: 3.5, r: 3, conn: 'thread', h: 0.5, arc: 360, price: 15000, plants: ['Bãi cỏ nhỏ', 'Bồn hoa', 'Rau màu'] }),
+    jscSpray180:  em('JSC', 'Chưa xác định', 'JSC béc phun mưa 180° ren 21', 'Phun mưa', 'spray', { qn: 160, pn: 2, pmin: 1, pmax: 3.5, r: 3, conn: 'thread', h: 0.5, arc: 180, price: 15000, plants: ['Bồn hoa sát tường', 'Thảm cỏ dải hẹp'] }),
+    jscRotor:     em('JSC', 'Chưa xác định', 'JSC béc xoay tia 360° ren 21', 'Phun mưa', 'rotor', { qn: 450, pn: 2.5, pmin: 1.5, pmax: 4, r: 6, conn: 'thread', h: 0.6, arc: 360, price: 25000, plants: ['Bãi cỏ', 'Vườn rau', 'Cây cảnh'] }),
+    jscMini:      em('JSC', 'Chưa xác định', 'JSC béc phun mini cắm cọc 4 ly', 'Phun mưa', 'spray', { qn: 40, pn: 1.5, pmin: 1, pmax: 3, r: 1, h: 0.3, arc: 360, price: 3000, plants: ['Luống rau', 'Chậu lớn', 'Bồn hoa'] }),
+    cetaSpray:    em('Ceta', 'Chưa xác định', 'Ceta béc phun mưa 360° nối ống 4 ly', 'Phun mưa', 'spray', { qn: 60, pn: 1.5, pmin: 1, pmax: 3, r: 1.5, h: 0.3, arc: 360, price: 4000, plants: ['Luống rau', 'Bồn hoa', 'Chậu lớn'] }),
+    cetaRotor:    em('Ceta', 'Chưa xác định', 'Ceta béc xoay tia cánh bướm ren 21', 'Phun mưa', 'rotor', { qn: 400, pn: 2.5, pmin: 1.5, pmax: 4, r: 5, conn: 'thread', h: 0.6, arc: 360, price: 18000, plants: ['Bãi cỏ', 'Vườn cây ăn trái'] }),
+    cetaMist:     em('Ceta', 'Chưa xác định', 'Ceta béc phun sương 4 hướng', 'Phun sương', 'mist', { qn: 28, pn: 3.5, pmin: 2.5, pmax: 5, r: 1, h: 2, price: 12000, plants: ['Nhà lan', 'Cây giống', 'Làm mát'] }),
+    cetaDrip:     em('Ceta', 'Chưa xác định', 'Ceta đầu nhỏ giọt 8 tia điều chỉnh', 'Nhỏ giọt', 'drip', { qn: 20, pn: 1, pmin: 0.5, pmax: 2.5, r: 0.35, price: 2000, plants: ['Chậu lớn', 'Gốc cây'] }),
+    nfCoolnet75:  em('Netafim', 'Israel', 'Netafim CoolNet Pro phun sương 4 × 7,5 L/h', 'Phun sương', 'mist', { qn: 30, pn: 4, pmin: 3, pmax: 5, r: 1.3, h: 2, price: 65000, plants: ['Nhà lan', 'Nhà màng', 'Làm mát chuồng trại'] }),
+    nfCoolnet14:  em('Netafim', 'Israel', 'Netafim CoolNet Pro phun sương 4 × 14 L/h', 'Phun sương', 'mist', { qn: 56, pn: 4, pmin: 3, pmax: 5, r: 1.5, h: 2.2, price: 65000, plants: ['Làm mát nhà màng', 'Vườn ươm'] }),
+    nfCoolnet2:   em('Netafim', 'Israel', 'Netafim CoolNet Pro phun sương 2 × 7,5 L/h', 'Phun sương', 'mist', { qn: 15, pn: 4, pmin: 3, pmax: 5, r: 1, h: 2, price: 55000, plants: ['Lối hẹp nhà lan', 'Kệ cây giống'] }),
+    nfSpin35:     em('Netafim', 'Israel', 'Netafim SpinNet béc xoay treo 35 L/h', 'Phun mưa', 'rotor', { qn: 35, pn: 2, pmin: 1.5, pmax: 3.5, r: 3, h: 2.2, arc: 360, price: 35000, plants: ['Vườn ươm', 'Cây giống khay'] }),
+    nfSpin90:     em('Netafim', 'Israel', 'Netafim SpinNet béc xoay treo 90 L/h', 'Phun mưa', 'rotor', { qn: 90, pn: 2, pmin: 1.5, pmax: 3.5, r: 4.5, h: 2.5, arc: 360, price: 35000, plants: ['Nhà lưới rau', 'Vườn ươm'] }),
+    nfSpin120:    em('Netafim', 'Israel', 'Netafim SpinNet béc xoay treo 120 L/h', 'Phun mưa', 'rotor', { qn: 120, pn: 2, pmin: 1.5, pmax: 3.5, r: 5, h: 2.5, arc: 360, price: 35000, plants: ['Nhà lưới rau', 'Cây giống lớn'] }),
+    antShrub180:  em('Antelco', 'Úc', 'Antelco Shrubbler 180° điều chỉnh 0–40 L/h', 'Nhỏ giọt', 'bubbler', { qn: 25, pn: 1.5, pmin: 0.5, pmax: 3, r: 0.6, h: 0.2, arc: 180, price: 9000, plants: ['Bồn hoa sát tường', 'Chậu lớn'] }),
+    antShrub90:   em('Antelco', 'Úc', 'Antelco Shrubbler 90° điều chỉnh 0–20 L/h', 'Nhỏ giọt', 'bubbler', { qn: 12, pn: 1.5, pmin: 0.5, pmax: 3, r: 0.5, h: 0.2, arc: 90, price: 9000, plants: ['Góc bồn hoa', 'Chậu góc tường'] }),
+    spotShrubPc:  em('Spot Systems', 'Mỹ', 'Shrubbler bù áp 360° 28 L/h (8 tia)', 'Nhỏ giọt', 'bubbler', { qn: 28, pn: 1.4, x: 0.35, pmin: 1, pmax: 3.5, r: 0.6, h: 0.2, price: 25000, plants: ['Gốc cây bụi', 'Cây ăn trái nhỏ', 'Chậu lớn'] }),
+    cnShrub:      em('Hàng Trung Quốc', 'Trung Quốc', 'Shrubbler 8 tia điều chỉnh cắm cọc (giá rẻ)', 'Nhỏ giọt', 'bubbler', { qn: 30, pn: 1.5, pmin: 0.5, pmax: 3, r: 0.5, h: 0.2, price: 2500, plants: ['Chậu lớn', 'Bồn hoa', 'Gốc cây'] })
+  });
+  add(C.TIMERS, {
+    orbBuddy:     tm('Orbit', 'Mỹ', 'Orbit Buddy timer vòi 1 cửa (pin 9V)', { power: 'pin 9V', valve: 'built-in', tap: true, prog: 1, starts: 4, feat: ['Gắn vòi', 'Núm xoay, màn hình số'], price: 900000 }),
+    orbBuddy2:    tm('Orbit', 'Mỹ', 'Orbit Buddy II timer vòi 2 cửa (pin)', { zones: 2, power: 'pin AA', valve: 'built-in', tap: true, prog: 2, starts: 4, rain: true, feat: ['2 đầu ra độc lập', 'Gắn vòi', 'Hoãn mưa'], price: 1400000 }),
+    gal9001bt:    tm('Galcon', 'Israel', 'Galcon 9001BT timer vòi Bluetooth', { power: 'pin 9V', valve: 'built-in', tap: true, prog: 1, starts: 4, feat: ['Gắn vòi', 'App Galcon Bluetooth'], price: 1900000 }),
+    gal7101:      tm('Galcon', 'Israel', 'Galcon 7101D gắn van 1 khu, pin 9V', { power: 'pin 9V', valve: '9V latching', prog: 1, starts: 4, feat: ['Lắp ngay trên van', 'Chống nước'], price: 2000000 }),
+    galDC4:       tm('Galcon', 'Israel', 'Galcon DC-4S 4 khu, pin 9V', { zones: 4, prog: 4, starts: 4, power: 'pin 9V', valve: '9V latching', rain: true, feat: ['Không cần điện lưới', 'Ngoài trời'], price: 4200000 }),
+    galDC6:       tm('Galcon', 'Israel', 'Galcon DC-6S 6 khu, pin 9V', { zones: 6, prog: 4, starts: 4, power: 'pin 9V', valve: '9V latching', rain: true, feat: ['Không cần điện lưới', 'Ngoài trời'], price: 5200000 }),
+    galAC6:       tm('Galcon', 'Israel', 'Galcon 8056S AC-6S 6 khu 24VAC', { zones: 6, prog: 4, starts: 4, power: '24VAC', valve: '24VAC', seasonal: true, rain: true, pump: true, feat: ['Rơ-le bơm/van tổng', 'Điều chỉnh theo mùa %'], price: 3600000 }),
+    galGsi:       tm('Galcon', 'Israel', 'Galcon GSI bộ điều khiển Wi-Fi 12 khu', { zones: 12, prog: 6, starts: 6, power: '24VAC', valve: '24VAC', wifi: true, seasonal: true, rain: true, pump: true, feat: ['Điều khiển qua đám mây', 'Cảm biến lưu lượng'], price: 9000000 })
+  });
+  add(C.PIPES, {
+    vnLdpe16:     pipe('Hàng Việt Nam', 'Việt Nam', 'Ống LDPE 16 mm Việt Nam (dày 1,2)', 16, 13.6, 'pe16', 'lateral', 'nối gai/khóa ren', 3500, '#151515'),
+    vnLdpe16t:    pipe('Hàng Việt Nam', 'Việt Nam', 'Ống LDPE 16 mm Việt Nam (dày 0,9, loại mỏng)', 16, 14.2, 'pe16', 'lateral', 'nối gai/khóa ren', 2500, '#151515'),
+    vnLdpe20:     pipe('Hàng Việt Nam', 'Việt Nam', 'Ống LDPE 20 mm Việt Nam (dày 1,5)', 20, 17, 'pe20', 'lateral', 'nối gai/khóa ren', 5000, '#151515'),
+    vnLdpe25:     pipe('Hàng Việt Nam', 'Việt Nam', 'Ống LDPE 25 mm Việt Nam (dày 1,8)', 25, 21.4, 'pe25', 'main', 'nối khóa ren', 7500, '#151515'),
+    nfLdpe20:     pipe('Netafim', 'Israel', 'Ống LDPE 20 mm Netafim', 20, 17.4, 'pe20', 'lateral', 'nối gai/khóa ren', 9000, '#151515'),
+    nfLdpe25:     pipe('Netafim', 'Israel', 'Ống LDPE 25 mm Netafim', 25, 21.8, 'pe25', 'main', 'nối khóa ren', 13000, '#151515'),
+    plaLdpe16:    pipe('Plastro', 'Israel', 'Ống LDPE 16 mm Plastro', 16, 13.8, 'pe16', 'lateral', 'nối gai/khóa ren', 6000, '#151515'),
+    plaLdpe20:    pipe('Plastro', 'Israel', 'Ống LDPE 20 mm Plastro', 20, 17.4, 'pe20', 'lateral', 'nối gai/khóa ren', 8500, '#151515'),
+    metLdpe16:    pipe('Metzer', 'Israel', 'Ống LDPE 16 mm Metzer', 16, 13.8, 'pe16', 'lateral', 'nối gai/khóa ren', 6000, '#151515'),
+    metLdpe20:    pipe('Metzer', 'Israel', 'Ống LDPE 20 mm Metzer', 20, 17.4, 'pe20', 'lateral', 'nối gai/khóa ren', 8500, '#151515')
+  });
+  if (!ORIGINS.includes('Chưa xác định')) ORIGINS.splice(ORIGINS.length - 1, 0, 'Chưa xác định');
+
   C.ORIGINS = ORIGINS;
   return C;
 });
