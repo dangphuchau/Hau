@@ -318,16 +318,16 @@ function pushHit(w) {
   return best;
 }
 function pushApply(Q, dz) {
-  if (Q.kind === 'lvl') { Q.lm.apply(dz); return; }
+  if (Q.kind === 'lvl') { Q.lm.apply(dz); P().syncMem(); return; }
   const o = P().find({ t: Q.t, id: Q.id }); if (!o) return;
   if (Q.kind === 'wtop') o.h = Math.max(0.1, R3(Q.g.h + dz));
   if (Q.kind === 'wbot') { const h = Q.g.h - dz; if (h > 0.1) { o.z = R3(Q.g.z + dz); o.h = R3(h); } }
-  if (Q.kind === 'area') { o.z = R3(Q.g.z + dz); for (const [c, z] of Q.pl) c.z = R3(z + dz); }
+  if (Q.kind === 'area') { o.z = R3(Q.g.z + dz); if (o.lv) o.dz = R3(Q.g.dz + dz); }
 }
 function pushStart(Q, w) {
   const pl = P(); pl.snapshot(); Q.before = pl.undoTop; Q.on = true; Q.start = w[1]; Q.dz = 0;
   if (Q.kind === 'lvl') Q.lm = levelMover(Q.id);
-  else { const o = pl.find({ t: Q.t, id: Q.id }); Q.g = { h: +o.h || 2.8, z: +o.z || 0 }; if (Q.kind === 'area') Q.pl = pl.doc.plants.filter(c => Math.abs((+c.z || 0) - Q.g.z) < 0.05 && SH.inPoly([c.x, c.y], o.pts)).map(c => [c, +c.z || 0]); }
+  else { const o = pl.find({ t: Q.t, id: Q.id }); Q.g = { h: +o.h || 2.8, z: +o.z || 0, dz: +o.dz || 0 }; }
   pp = Q;
 }
 function finish() {
@@ -523,7 +523,7 @@ function sideHTML() {
 function sideClick(e) { const b = e.target.closest('[data-ecmd]'); if (!b) return false; cmd(b.dataset.ecmd, b); return true; }
 function sideInput(e) {
   const t = e.target, pl = P();
-  if (t.dataset.lv) { const id = t.dataset.lv, k = t.dataset.k, v = k === 'z' ? +t.value : t.value; if (k === 'z' && !Number.isFinite(v)) return true; pl.edit(d => { const l = d.levels.find(x => x.id === id); if (l) l[k] = v; }, { noCalc: k !== 'z' }); return true; }
+  if (t.dataset.lv) { const id = t.dataset.lv, k = t.dataset.k, v = k === 'z' ? +t.value : t.value; if (k === 'z' && !Number.isFinite(v)) return true; if (k === 'z') { pl.edit(d => { const l = d.levels.find(x => x.id === id); const lm = levelMover(id); if (l && lm) { lm.apply(v - l.z); pl.syncMem(); } }); return true; } pl.edit(d => { const l = d.levels.find(x => x.id === id); if (l) l[k] = v; }, { noCalc: true }); return true; }
   if (t.dataset.ef === 'head') { opt.head = t.checked; render(); return true; }
   return false;
 }

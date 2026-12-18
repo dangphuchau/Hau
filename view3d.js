@@ -187,12 +187,28 @@ function build() {
     m.position.set((a[0] + b[0]) / 2, wz + h / 2, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(m);
   }
   // ống
+  const hx = c => parseInt(String(c).slice(1), 16);
+  const matCache = new Map(), matC = (c, rough) => { const k = c + ':' + rough; if (!matCache.has(k)) matCache.set(k, new T.MeshStandardMaterial({ color: hx(c), roughness: rough, metalness: 0.02 })); return matCache.get(k); };
   for (const p of plan.pipes) {
     const pp = C.PIPES[p.type]; if (!pp) continue;
-    const m = mat(/^pvc/.test(p.type) ? 0xb8c2c9 : /^ppr/.test(p.type) ? 0x3c9a62 : /^pu/.test(p.type) ? 0x5a9ccb : 0x222a30);
+    const mt = P.matOf ? P.matOf(p.type) : { pipe: '#222a30' }, m = matC(mt.pipe, /^pvc|^ppr/.test(pp.fam) ? 0.45 : 0.6);
     const pg = new T.Group(); pg.userData.sel = { t: 'pipe', id: p.id };
     for (let i = 0; i + 1 < p.pts.length; i++) { const a = p.pts[i], b = p.pts[i + 1], o = cyl(W3(a[0], a[1], (a[2] || 0) + 0.01), W3(b[0], b[1], (b[2] || 0) + 0.01), Math.max(0.006, pp.od / 2000) * 1.4, m); if (o) pg.add(o); }
     world.add(pg); selObj.push(pg);
+  }
+  // phụ kiện: thân + vành nối theo hướng ống, màu vật liệu
+  if (P.FITS && P.matOf) for (const f of P.FITS) {
+    const pa = C.PIPES[f.pa] || C.PIPES.pe16, mt = P.matOf(f.pa), r = Math.max(0.008, pa.od / 2000) * 1.4 * 1.32, c = W3(f.x, f.y, (f.z || 0) + 0.01);
+    if (f.link) { const o = new T.Mesh(new T.SphereGeometry(Math.max(0.006, r * 0.55), 8, 6), matC('#1b1b1b', 0.6)); o.position.set(...c); world.add(o); continue; }
+    const body = matC(mt.body, 0.4), rim = matC(mt.rim, 0.45);
+    const hub = new T.Mesh(new T.SphereGeometry(r * 1.05, 14, 10), body); hub.position.set(...c); world.add(hub);
+    const Ls = Math.max(0.03, pa.od * 1.4 / 1000);
+    for (const d of f.dirs || []) {
+      const rr = Math.max(0.008, (C.PIPES[d.t] || pa).od / 2000) * 1.4 * 1.32, e = [c[0] + d.v[0] * Ls, c[1] + d.v[2] * Ls, c[2] + d.v[1] * Ls], e2 = [c[0] + d.v[0] * Ls * 1.2, c[1] + d.v[2] * Ls * 1.2, c[2] + d.v[1] * Ls * 1.2];
+      const o = cyl(c, e, rr, body); if (o) world.add(o);
+      const o2 = cyl(e, e2, rr * 1.08, rim); if (o2) world.add(o2);
+      if (f.kind === 'cap') break;
+    }
   }
   // dây nối béc
   if (G) for (const e of G.emitters) {

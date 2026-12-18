@@ -482,7 +482,7 @@
         if ((kind === 'reducer' || kind === 'rtee') && !b) b = CAT.PIPES[big] ? types.find(t => t !== big) || null : null;
         const f = CAT.fitting(kind, kind === 'start' && !micro(a) ? (o === 'start' ? 't4' : a) : a, b || (kind === 'start' ? big : null));
         const count = hasItem && deg === 2 && kind === 'male' ? 2 : deg === 1 && hasItem ? 1 : kind === 'tee' && deg > 4 ? deg - 2 : 1;
-        list.push(Object.assign({ key: k, node: n.id, x: n.x, y: n.y, z: n.z, count, auto: !o }, f));
+        list.push(Object.assign({ key: k, node: n.id, x: n.x, y: n.y, z: n.z, count, auto: !o, pa: kind === 'start' ? big : a, pb: kind === 'start' ? a : b, dirs: drawn.map(e => ({ v: dir(e), t: e.type })) }, f));
       }
       for (const e of lnk) {
         const host = big, em = nodes[e.a === n.id ? e.b : e.a].emitter, spec = EMITTERS[em.em] || {};
@@ -490,7 +490,7 @@
         if (e.direct && spec.conn === 'thread') f = CAT.fitting('saddle', host);
         else if (e.direct) continue;
         else f = CAT.fitting('start', e.type, host);
-        list.push(Object.assign({ key: k + ':' + em.id, node: n.id, x: n.x, y: n.y, z: n.z, count: 1, auto: true, link: true }, f));
+        list.push(Object.assign({ key: k + ':' + em.id, node: n.id, x: n.x, y: n.y, z: n.z, count: 1, auto: true, link: true, pa: host, pb: e.type, dirs: drawn.map(d => ({ v: dir(d), t: d.type })), ld: dir(e) }, f));
       }
     }
     return list;
