@@ -217,7 +217,9 @@
     tap:    { name: 'Nước máy (đường ống thành phố)', hint: 'Áp đo khi đóng vòi và lưu lượng khi mở hết vòi' },
     roof:   { name: 'Bồn nước trên mái (tự chảy)', hint: 'Cột nước = cao độ mặt nước trong bồn trừ cao độ béc' },
     ground: { name: 'Bể/bồn đặt dưới đất', hint: 'Cần bơm; mặt nước cao hơn bơm thì bơm không phải hút' },
-    well:   { name: 'Giếng khoan/giếng đào', hint: 'Nhập độ sâu mặt nước tĩnh' }
+    well:   { name: 'Giếng khoan/giếng đào', hint: 'Nhập độ sâu mặt nước tĩnh' },
+    main:   { name: 'Nước thủy cục vào nhà (sau đồng hồ)', hint: 'Áp đường ống cấp nước thành phố tại đồng hồ, thường 0,5–1,5 bar; lên cao mỗi 10 m mất khoảng 1 bar' },
+    floortap: { name: 'Vòi nước ở tầng (cấp từ bồn mái hoặc thủy cục)', hint: 'Áp tại vòi tính từ nguồn cấp của nhà: mực nước bồn mái hoặc áp thủy cục, trừ chênh cao và ma sát ống cấp trong nhà' }
   };
   const TANKS = [{ L: 300, d: 0.7, h: 0.9 }, { L: 500, d: 0.76, h: 1.2 }, { L: 1000, d: 0.96, h: 1.5 }, { L: 1500, d: 1.12, h: 1.65 }, { L: 2000, d: 1.2, h: 1.85 }];
 

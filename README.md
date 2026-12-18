@@ -1,17 +1,17 @@
 # Thiết kế hệ thống tưới tự động
 
 Ứng dụng chạy trong trình duyệt để thiết kế, tính toán và mô phỏng hệ thống tưới gia đình: ban công, trong nhà, sân thượng, sân vườn.
-Gồm sáu thẻ:
+Gồm các thẻ:
 
 | Thẻ | Làm gì |
 | --- | --- |
 | **Tính nhanh** | Nhập nguồn nước, ống chính, các nhánh béc, khu và giờ hẹn. Ra áp và lưu lượng từng béc, điểm làm việc của bơm, cột áp cần có, thời gian tưới, nước, điện, vật tư. |
-| **Mặt bằng** | Trình vẽ kiểu CAD: tường, phòng, vùng tưới, ống (bám sát mép tường, thẳng góc, tự thêm ống đứng khi nối khác cao độ), béc (đặt lẻ hoặc rải dọc ống), thiết bị (nguồn nước máy / bồn mái với cột nước tự nhập / bể / giếng, bơm, lọc, van điện từ theo khu, van giảm áp, đồng hồ áp, bình tích áp, cảm biến mưa, bộ hẹn giờ), đo kích thước, ghi chú. Mỗi điểm có cao độ z. Bộ giải thủy lực mạng ống chạy ngay khi vẽ: màu béc theo áp, vùng phun theo bán kính và góc phun thực tế, co / tê / bịt / nối giảm / khởi thủy 4 ly / nút cắm nhanh 6 mm tự nhận ở từng điểm nối và đổi được bằng một cú bấm. Bóc vật tư có giá tham khảo. |
+| **Thiết kế** | Mặt bằng, mặt đứng và mô phỏng 3D trong cùng một thẻ, chung một mô hình như SketchUp: chọn bố cục một, hai hoặc ba khung; vẽ hoặc sửa ở khung nào thì hai khung kia cập nhật ngay. Chi tiết ở mục *Thẻ Thiết kế* bên dưới. Bên phải có bảng **Thuộc tính**, **Bảng tính** (từng bước tính áp, lưu lượng với số của bản vẽ), **Kết quả**, **Phụ kiện**, **Tầng**; bên dưới là **bảng khối lượng sửa được**. |
 | **Sơ đồ nguyên lý** | Nguồn → bơm → lọc, van → ống góp → van từng khu → nhánh → khởi thủy, dây nối → béc → bịt cuối; dây điều khiển từ bộ hẹn giờ tới rơ-le bơm, van, cảm biến. Lấy từ mặt bằng hoặc từ thẻ tính nhanh. |
-| **Mô phỏng 3D** | Dựng mặt bằng thành 3D (three.js tải từ cdnjs khi mở thẻ). Hạt nước theo kiểu béc (phun mưa, xoay tia, cánh đập, phun sương, nhỏ giọt, sủi gốc) với tầm phun theo áp. Bản đồ lượng nước đã tưới (mm), tiến độ từng vùng và thời gian còn lại để đủ nước. Chạy theo khu hoặc theo lịch của bộ hẹn giờ. |
+| **Mô phỏng 3D** (trong thẻ Thiết kế) | Dựng bản vẽ thành 3D (three.js tải từ cdnjs). Hạt nước theo kiểu béc (phun mưa, xoay tia, cánh đập, phun sương, nhỏ giọt, sủi gốc) với tầm phun theo áp. Bản đồ lượng nước đã tưới (mm), tiến độ từng vùng và thời gian còn lại. Chọn, dời cây và thiết bị ngay trong 3D. |
 | **Bộ hẹn giờ** | Mô phỏng bộ điều khiển các hãng phổ biến ở Việt Nam (Orbit B-hyve, Easy-Dial; Hunter X-Core, Hydrawise, NODE; Rain Bird ESP-TM2, RZXe; Gardena; Galcon; Tuya / Sonoff; timer cơ, điện tử, chu kỳ giây). Giới hạn số khu, chương trình, giờ bắt đầu, bước phút đúng theo máy; % theo mùa, cảm biến mưa, hoãn mưa, tưới tay; màn hình LCD, nhật ký, lịch tuần, nước và điện mỗi tháng; kiểm tra tương thích van (24VAC, 220V, 9V chốt, van gắn vòi) và bơm. |
 | **Thư viện** | Hơn 60 béc, 60 máy bơm, 30 loại ống, 30 bộ hẹn giờ, 60 van/lọc/cảm biến của các hãng Việt Nam (Bình Minh, Tiền Phong, Đệ Nhất, Dekko, MIHA, CADIVI…), Trung Quốc, Đài Loan, Nhật, Hàn, Thái, Israel (Netafim, Rivulis, NaanDanJain, Galcon, Bermad), Mỹ (Rain Bird, Hunter, Toro, Orbit, Rachio, Senninger, Franklin), Úc (Holman, Pope, Antelco, Davey), châu Âu (Gardena, Irritec, Pedrollo, Pentax, Grundfos, Wilo…). Lọc theo xuất xứ và hãng. **Sửa** thông số và giá của thiết bị có sẵn (khôi phục được), **nhân bản** hoặc **thêm thiết bị mới**, sửa giá họ phụ kiện; lưu trong trình duyệt, tính lại ngay ở mọi thẻ. Lưu thư viện ra tệp JSON và nhập lại (gộp hoặc thay). |
-| **Xuất hồ sơ** | Ở thẻ Mặt bằng: bản vẽ **SVG** vector khổ A3 có khung tên, chú thích, thước tỉ lệ (tự chọn hoặc 1:20…1:1000); **PDF** hồ sơ (mặt bằng và sơ đồ vector, bảng khối lượng, béc, vùng tưới, lưu ý; phông tiếng Việt nhúng sẵn); **Word** thuyết minh (.docx, hình vẽ kèm bản SVG vector); **Excel** khối lượng (.xlsx, cột thành tiền là công thức, cộng nhân công và VAT sửa được; thêm các trang béc, ống, vùng tưới, thông số); CSV. Ở thẻ Sơ đồ nguyên lý: SVG, PDF, PNG. Ở thẻ Tính nhanh: Excel, CSV. |
+| **Xuất hồ sơ** | Ở thẻ Thiết kế: bản vẽ **SVG** vector khổ A3 có khung tên, chú thích, thước tỉ lệ (tự chọn hoặc 1:20…1:1000); **PDF** hồ sơ (mặt bằng và sơ đồ vector, bảng khối lượng, béc, vùng tưới, lưu ý; phông tiếng Việt nhúng sẵn); **Word** thuyết minh (.docx, hình vẽ kèm bản SVG vector); **Excel** khối lượng (.xlsx, cột thành tiền là công thức, cộng nhân công và VAT sửa được; thêm các trang béc, ống, vùng tưới, thông số); CSV. Ở thẻ Sơ đồ nguyên lý: SVG, PDF, PNG. Ở thẻ Tính nhanh: Excel, CSV. |
 
 ## Chạy
 
@@ -34,24 +34,47 @@ npm test
 | `shapes.js` | Hình vùng tưới: đa giác, chữ nhật, tròn, hình quạt, vành khuyên, elip, đường cong trơn (Catmull-Rom), vẽ tay (rút gọn Ramer–Douglas–Peucker), dải theo tuyến, lỗ khoét. Vùng giữ `pts` (đa giác) và `shape` (tham số để sửa bằng tay nắm). |
 | `plants.js` | Thư viện cây đặt trên mặt bằng: chậu, chậu treo, lan, bonsai, hoa, rau, cây ăn trái, cau, trúc, hàng rào, cỏ. Tán, chiều cao, vùng rễ, lượng nước/ngày, béc gợi ý. |
 | `building.js` | Dựng nhanh nhà nhiều tầng: tầng, ống đứng trong hộp kỹ thuật, mỗi ban công một khu (van điện từ, van giảm áp), béc theo chậu, phun sương, tự chọn bơm theo cột áp. |
-| `elevation.js` | Thẻ “Mặt đứng”: nhìn theo chiều cao, kéo đổi cao độ, vẽ ống đứng, áp lực theo tầng, cột áp tại béc, xuất SVG/PDF A3. |
+| `design.js` | Bố cục thẻ Thiết kế (mặt bằng / mặt đứng / 3D, hai hoặc ba khung), khung đang thao tác. |
+| `plan.js` | Khung mặt bằng: bắt điểm kiểu SketchUp, chèn điểm vào ống, chọn nhiều, Dời, Kéo đẩy, ô kích thước, bố trí béc và cây tự động, thuộc tính. |
+| `elevation.js` | Khung mặt đứng liên kết mặt bằng: chiếu 4 hướng, mặt cắt kéo được trên mặt bằng, chọn/dời/vẽ ống/đặt béc, thiết bị, cây ở đúng cao độ, kéo sàn tầng, thẻ Tầng, dựng nhanh nhà nhiều tầng, xuất SVG/PDF A3. |
+| `layout.js` | Bố trí tự động: béc phun theo góc–cạnh–lưới tam giác/vuông, hàng nhỏ giọt né lỗ khoét, cây theo lưới/so le/hàng/viền, nối ống theo cây khung nhỏ nhất. |
+| `calc.js` | Thẻ “Bảng tính”: nguồn, bơm, điểm làm việc, đường nước tới béc (Q, v, Re, λ, h<sub>f</sub> từng đoạn), cân bằng năng lượng, độ đồng đều, thời gian tưới, cấp nước lên bồn. |
+| `boq.js` | Bảng khối lượng sửa được: tên, ĐVT, số lượng, đơn giá, ẩn dòng, thêm dòng tự do hoặc từ thư viện, hao hụt ống, nhân công, VAT; dùng cho xuất Excel/Word/CSV. |
 | `userlib.js` | Thư viện của người dùng: sửa, thêm, xóa, khôi phục, nhập/xuất JSON; lưu `localStorage`, áp thẳng vào thư viện chung. |
 | `export.js` | Xuất SVG A3, PDF, DOCX, XLSX, CSV, PNG. Excel và Word tự ghi theo chuẩn Office Open XML (đóng gói bằng JSZip). |
 | `fonts/` | Be Vietnam Pro (SIL OFL 1.1, xem `fonts/OFL.txt`) nhúng vào PDF để hiển thị tiếng Việt. |
 | `model.js` | Mô hình thủy lực theo nhánh (thẻ Tính nhanh) và lịch tưới. Dùng được trong trình duyệt (`window.TuoiModel`) và Node. |
 | `network.js` | Mô hình mạng ống vẽ trên mặt bằng: dựng đồ thị, chia khu theo van, giải áp/lưu lượng, phụ kiện tự động, bóc vật tư, tóm tắt cho sơ đồ nguyên lý. |
 | `index.html`, `app.js` | Khung giao diện, chuyển thẻ, đồng hồ mô phỏng chung. |
-| `quick.js`, `plan.js`, `schematic.js`, `view3d.js`, `controller.js`, `library.js` | Giao diện từng thẻ. |
+| `quick.js`, `schematic.js`, `view3d.js`, `controller.js`, `library.js` | Giao diện các thẻ còn lại, khung 3D. |
 | `test/*.test.js` | Kiểm tra cân bằng khối lượng, năng lượng, điểm làm việc, van giảm áp, lịch tưới; mạng ống khớp mô hình nhánh, phụ kiện, khu van, bồn mái tự chảy; dữ liệu thư viện các hãng hợp lệ; sửa/thêm/khôi phục/nhập-xuất thư viện người dùng. |
 
 ### Mạng ống trên mặt bằng (`network.js`)
 
 - Mỗi ống là đường gấp khúc với đỉnh (x, y, z). Ống được cắt tại đỉnh ống khác, tại thiết bị và tại chân dây nối béc; các điểm trùng (trong 2 cm, lệch cao độ ≤ 0,15 m) gộp thành một nút.
 - Béc nối vào đoạn ống gần nhất (khoảng cách tính cả chênh cao, để béc chậu dưới sàn không bị gắn vào ống treo trên giàn). Dây nối: 4/7 mm cho béc nối gai, 6 mm cho béc cắm nhanh, béc ren lắp thẳng trên tê ren.
-- Gốc là bơm (hoặc nguồn nếu không có bơm). Cây BFS từ gốc; mạch vòng bị mở và có cảnh báo. Van điện từ chia khu: mọi nút phía sau van thuộc khu của van.
+- Mỗi phần mạng nối liền là một hệ riêng; gốc của hệ theo thứ tự bơm > bồn > thủy cục > vòi > giếng. Nguồn khác nằm giữa hệ được tính như van (đồng hồ, van vòi). Ống có đầu cụt ở miệng bồn là ống cấp vào bồn. Cây BFS từ gốc; mạch vòng bị mở và có cảnh báo. Van điện từ chia khu: mọi nút phía sau van thuộc khu của van.
 - Giải lặp quét ngược (cộng lưu lượng béc từ ngọn về gốc) và quét xuôi (trừ ma sát Darcy–Weisbach, tổn thất thiết bị `dp·(q/q0)²`, chênh cao, van giảm áp kẹp áp), có giảm chấn. Nguồn: đường đặc tính bơm trừ độ cao hút, nước máy `P = P₀(1 − (Q/Qmax)²)`, bồn tự chảy theo cột nước.
 - Phụ kiện: 1 ống ở nút → bịt (hoặc nối ren nếu có thiết bị), 2 ống cùng cỡ gấp > 20° → co, khác cỡ → nối giảm, ống dây nhỏ với ống lớn → khởi thủy, 3 ống → tê / tê giảm, 4 ống → thập.
 - Thời gian tưới vùng: cường độ = Σ lưu lượng béc trong vùng / diện tích (mm/h); phút = nhu cầu mm / cường độ × 60.
+
+## Thẻ Thiết kế
+
+**Bố cục.** Nút *Khung nhìn*: Mặt bằng, Mặt đứng, 3D, Mặt bằng + Mặt đứng, Mặt bằng + 3D, Cả ba. Khung đang thao tác có viền màu; phím tắt và ô kích thước tác động lên khung đó.
+
+**Bắt điểm (như SketchUp).** Điểm cuối, đỉnh ống, thiết bị, gốc cây, góc tường (xanh lá); trung điểm (xanh lơ); giao điểm; trên cạnh ống / tường / vùng (cam); theo trục X (đỏ), Y (xanh lá), Z (xanh dương); đường gióng thẳng hàng với điểm khác (chấm tím); lưới. Đặt thiết bị (van, lọc, bơm…) lên ống thì ống được **chèn điểm nối** ngay tại đó; vẽ ống mới chạm thân ống cũ thì tạo tê.
+
+**Dời, nhân bản, kéo đẩy, ô kích thước.** Chọn rồi kéo, hoặc phím M (Ctrl để nhân bản): ống nối vào thiết bị và béc đi theo (tắt bằng ô *Kéo theo ống, thiết bị nối*). Kéo khung chọn: trái → phải chọn trọn, phải → trái chọn chạm. Kéo đẩy (U): cạnh vùng, bán kính vòng tròn, bề rộng dải, tường. Gõ số rồi Enter khi đang vẽ hoặc ngay sau thao tác: chiều dài theo hướng con trỏ, `a;b` cho kích thước chữ nhật hoặc dời theo x;y, bán kính, khoảng dời chính xác; sau khi nhân bản gõ `x5` (rải 5 bản) hoặc `/5` (chia đều).
+
+**Mặt đứng liên kết.** Bốn hướng nhìn; đường mặt cắt hiện trên mặt bằng (kéo được), bật *Mặt cắt* để chỉ thấy phần phía sau. Con trỏ ở khung này hiện đường gióng ở khung kia. Trên mặt đứng: kéo béc, thiết bị, ống để đổi cao độ (và vị trí ngang); vẽ ống đứng, đặt béc, thiết bị, cây ở đúng cao độ (độ sâu lấy theo điểm bắt hoặc đối tượng đang chọn); kéo đường sàn tầng để nâng/hạ cả tầng; kéo đẩy đỉnh/chân tường, mặt vùng.
+
+**Bố trí tự động.** Chọn một vùng: *Bố trí béc* (phun: góc 90°/cạnh 180°/giữa 360° theo lưới tam giác hoặc vuông, khoảng cách % bán kính; nhỏ giọt: hàng dây theo hướng dài nhất, né lỗ khoét) và tự nối ống nhánh về ống gần nhất; *Bố trí cây* theo lưới, so le, hàng, viền; *Đặt béc gợi ý* cho từng cây.
+
+**Bảng tính.** Chọn một béc để xem đường nước từ nguồn tới béc: từng đoạn ống với Q, v, Re, λ, h<sub>f</sub>, tổn thất thiết bị, chênh cao, áp cuối đoạn (bấm dòng để chọn ống); ví dụ tính đầy đủ một đoạn; cân bằng năng lượng `P = H₀ − Σh_f − Σh_tb − Δz`; định luật béc; CU; thời gian tưới từng vùng. Mặc định là béc áp thấp nhất. Nút *Mở rộng bảng*, *In bảng tính*.
+
+**Bảng khối lượng.** Ô đã sửa tô vàng, rê chuột thấy số tự tính, ↺ để trở về; − để không tính một dòng; thêm dòng tự do hoặc chọn từ thư viện; hao hụt ống %, nhân công %, VAT %. Lưu cùng bản vẽ, dùng khi xuất Excel, Word, CSV.
+
+**Nguồn nước.** Nước máy tại vòi; thủy cục vào nhà (sau đồng hồ, áp và lưu lượng nhập); vòi nước ở từng tầng (cấp từ bồn mái, từ thủy cục hoặc áp đo); bồn mái, bể ngầm, giếng. Một bản vẽ có thể có nhiều hệ riêng: ví dụ thủy cục → đồng hồ → bể ngầm → bơm cấp → bồn mái (tính lưu lượng cấp và thời gian đầy bồn) và bồn mái → ống xuống → vòi từng tầng → timer vòi → béc. *Dựng nhanh nhà nhiều tầng* có sẵn các kiểu nguồn này.
 
 ## Mô hình toán
 
@@ -104,6 +127,8 @@ Cấp nước giữa nhánh = hai nửa nhánh (mỗi nửa một nửa độ d�
 Bơm:        H(Q) = H_max · [1 − (Q/Q_max)^n] − z_hút       n = 2 ly tâm, 1,3 đẩy cao, 1 bơm màng
 Nước máy:   P(Q) = P_tĩnh · [1 − (Q/Q_mở hết)²]
 Bồn cao:    P = mực nước trong bồn (chênh cao đường ống nhập ở ống chính, số âm nếu đi xuống)
+Vòi tầng:   H(Q) = (mực nước bồn mái − z vòi) − h_f(ống trong nhà) − K·v²/2g      (hoặc áp thủy cục − chênh cao đồng hồ)
+Cấp bồn:    q = C_d · A · √(2gP),  C_d ≈ 0,35   (miệng ống xả tự do qua phao)
 ```
 
 ### 5. Điểm làm việc
@@ -159,7 +184,7 @@ các nhánh cùng khu nhận nước quá lệch nhau; các khu trùng giờ; b�
 ## Giới hạn
 
 - Thông số bơm, béc, đường kính trong của ống là giá trị tham khảo phổ biến; hãy sửa theo nhãn sản phẩm (chọn “Tùy chỉnh”).
-- Thẻ Tính nhanh: mạng dạng nguồn → ống chính → điểm chia → các nhánh. Thẻ Mặt bằng giải được nhánh rẽ nhiều cấp nhưng mạch vòng bị mở thành cây.
+- Thẻ Tính nhanh: mạng dạng nguồn → ống chính → điểm chia → các nhánh. Thẻ Thiết kế giải được nhánh rẽ nhiều cấp nhưng mạch vòng bị mở thành cây.
 - Hạt nước trong 3D chỉ minh họa; lượng nước trên bản đồ tính từ lưu lượng thủy lực, rải đều trong vùng phun (béc phun) hoặc giảm dần theo bán kính (nhỏ giọt).
 - Các khu tưới được tính như chạy lần lượt; nếu hẹn trùng giờ, trang cảnh báo nhưng không cộng dồn lưu lượng.
 - Bơm phun sương áp cao (50–70 bar) không nằm trong danh mục.

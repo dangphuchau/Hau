@@ -156,7 +156,7 @@ root.addEventListener('click', async e => {
   if (b.dataset.ed) { const [c, k] = b.dataset.ed.split(':'); openEditor(c, k); }
   if (b.dataset.dup) { const [c, k] = b.dataset.dup.split(':'); openEditor(c, null, k); }
   if (b.dataset.new) openEditor(b.dataset.new, null);
-  if (b.dataset.use && window.TuoiPlan) { location.hash = '#mat-bang'; setTimeout(() => window.TuoiPlan.useEmitter(b.dataset.use), 50); }
+  if (b.dataset.use && window.TuoiPlan) { location.hash = '#thiet-ke'; if (window.TuoiDesign) window.TuoiDesign.layout('plan'); setTimeout(() => window.TuoiPlan.useEmitter(b.dataset.use), 50); }
   if (b.dataset.timer) { window.TuoiCtl && window.TuoiCtl.setModel && window.TuoiCtl.setModel(b.dataset.timer); location.hash = '#hen-gio'; }
   const L = b.dataset.lib;
   if (L === 'export') { try { await window.TuoiExport.save('thu-vien-tuoi.json', U.exportJSON()); toast('Đã lưu tệp thư viện'); } catch (er) { toast('Không lưu được: ' + er.message); } }

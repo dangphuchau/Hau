@@ -186,8 +186,8 @@ nav.tabs a:hover:not([aria-current]){background:rgba(255,255,255,.08)}
 .cadstat{position:absolute;left:8px;bottom:8px;font-size:12px;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:4px 8px;border-radius:6px;color:var(--mut);pointer-events:none;font-variant-numeric:tabular-nums}
 .legend{position:absolute;right:8px;top:8px;font-size:12px;background:color-mix(in srgb,var(--bg) 88%,transparent);padding:6px 9px;border-radius:8px;color:var(--mut);display:grid;gap:2px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
-.cadside{border-left:1px solid var(--line);padding:12px 14px;overflow:auto;max-height:min(72vh,780px);background:var(--bg)}
-@media(max-width:999px){.cadside{border-left:0;border-top:1px solid var(--line);max-height:none}}
+.cadside{grid-column:2;border-left:1px solid var(--line);padding:12px 14px;overflow:auto;max-height:min(74vh,820px);background:var(--bg)}
+@media(max-width:999px){.cadside{grid-column:1;border-left:0;border-top:1px solid var(--line);max-height:none}}
 .stabs{display:flex;gap:4px;margin-bottom:10px}
 .stabs button{flex:1;min-height:38px;padding:4px 8px;font-size:14px}
 .stabs button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -207,6 +207,63 @@ table.mini td{padding:5px 6px;font-size:13px}
 #cad .plant{cursor:move}#cad .plant.sel>circle:first-child{stroke:var(--acc);stroke-width:2.5}
 #cad .pw{fill:none;stroke-width:1.2;stroke-dasharray:3 2}#cad .pw.ok{stroke:#1e7fe0}#cad .pw.no{stroke:#e0352b}
 #cad .draft.thin{stroke-width:1;opacity:.6}
+.panes{grid-column:1;position:relative;display:grid;gap:1px;background:var(--line);height:min(74vh,820px);min-height:520px;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.panes>.pane{position:relative;min-width:0;min-height:0;background:var(--bg)}.panes>.pane[hidden]{display:none}
+.panes .canvas{height:100%;min-height:0}
+.panes .v3{height:100%;min-height:0;border-radius:0}
+.panes.lay-plan-elev,.panes.lay-plan-3d{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.panes.lay-all{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+.panes.lay-all>[data-pane=plan]{grid-row:1/3}
+@media(max-width:820px){.panes.lay-plan-elev,.panes.lay-plan-3d,.panes.lay-all{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(auto-fit,minmax(0,1fr));height:auto}.panes.lay-plan-elev>.pane,.panes.lay-plan-3d>.pane,.panes.lay-all>.pane{height:56vh;min-height:360px;grid-row:auto}}
+.pane.act::after{content:"";position:absolute;inset:0;border:2px solid color-mix(in srgb,var(--acc) 55%,transparent);pointer-events:none}
+.ptag{position:absolute;left:8px;top:8px;font:600 12px "Be Vietnam Pro",system-ui,sans-serif;background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ink);padding:3px 8px;border-radius:6px;pointer-events:none}
+.vcb{position:absolute;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px;color:var(--mut)}
+.vcb input{width:110px;min-height:30px;padding:2px 6px;font-size:14px;font-variant-numeric:tabular-nums}
+.vcb em{font-style:normal}
+.cad.wide-side{grid-template-columns:minmax(0,1fr)}@media(min-width:1000px){.cad.wide-side{grid-template-columns:minmax(0,1fr) 620px}}
+#cad .secp{stroke:#7d4fd8;stroke-width:2;stroke-dasharray:14 4 3 4;fill:none}#cad .sechit{stroke:transparent;stroke-width:14;fill:none;cursor:ns-resize}
+#cad .secar{stroke:#7d4fd8;stroke-width:2;fill:none}#cad .sect{fill:#7d4fd8;font-weight:600}
+#cad .hovl,#elev .hovl{stroke:#7d4fd8;stroke-width:1;stroke-dasharray:4 4;opacity:.8;pointer-events:none}
+#cad .hovp,#elev .hovp{fill:none;stroke:#7d4fd8;stroke-width:2}
+#cad .band,#elev .band{fill:rgba(30,127,224,.08);stroke:#1e7fe0;stroke-width:1}#cad .band.cross,#elev .band.cross{fill:rgba(31,157,58,.08);stroke:#1f9d3a;stroke-dasharray:5 3}
+#cad .ppedge,#elev .ppedge{stroke:#d4541b;stroke-width:4;opacity:.75;fill:none}
+#cad .mvline,#elev .mvline{stroke:#7d4fd8;stroke-width:1.5;stroke-dasharray:6 3;fill:none}
+.boq{width:100%;border-collapse:collapse;font-size:14px}.boq th,.boq td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:middle}
+.boq th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
+.boq input{min-height:32px;padding:2px 6px;font-size:14px;width:100%;background:transparent}
+.boq input.n{text-align:right;font-variant-numeric:tabular-nums;max-width:120px}
+.boq td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.boq .ov input{background:color-mix(in srgb,#f0c400 22%,transparent)}
+.boq tr.grp td{font-weight:700;background:var(--card);font-size:13px}
+.boq tr.tot td{font-weight:700}.boq tr.hid td{opacity:.45}
+.boq button{min-height:30px;padding:2px 8px;font-size:13px}
+.boqbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0;font-size:14px}.boqbar input,.boqbar select{min-height:36px;width:auto;font-size:14px}
+.calc{font-size:13px}.calc h3{margin:14px 0 6px}.calc table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.calc th,.calc td{border-bottom:1px solid var(--line);padding:3px 4px;text-align:right;white-space:nowrap}.calc th:first-child,.calc td:first-child{text-align:left}
+.calc th{color:var(--mut);font-weight:600}.calc tr.sum td{font-weight:700;border-top:2px solid var(--ink)}.calc tr.pick{cursor:pointer}.calc tr.pick:hover td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.calc .eq{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--card);border-radius:8px;padding:8px 10px;margin:6px 0;line-height:1.55;white-space:normal}
+.calc .scroll{overflow-x:auto}.calc .bad{color:#c0261d}.calc .ok{color:#1d7a38}
+.panes.lay-all .pane[data-pane="3d"] .hud button,.panes.lay-all .pane[data-pane="3d"] .hud select,.panes.lay-plan-3d .pane[data-pane="3d"] .hud button,.panes.lay-plan-3d .pane[data-pane="3d"] .hud select{min-height:30px;font-size:12px;padding:2px 7px}
+.panes.lay-all .pane[data-pane="3d"] .prog{max-height:34%;overflow:auto;font-size:11px;opacity:.92}
+.panes.lay-all .pane[data-pane="3d"] .v3leg{display:none}
+.boq input.edited{background:color-mix(in srgb,#f0c400 26%,transparent);font-weight:600}
+.boq tr.off td{opacity:.45;text-decoration:line-through}
+.boq tr.extra td{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.boq td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.boq td.act{white-space:nowrap}
+.boq input.w4{max-width:70px}.boq input.w6{max-width:100px}.boq input.w8{max-width:130px;text-align:right}.boq input.w10{min-width:120px}.boq input.wn{min-width:220px}
+.boq tfoot td{font-weight:600}
+.tscroll{overflow-x:auto;max-width:100%}
+.calc table.calc-t td{white-space:normal;text-align:left}
+.calc table.path td,.calc table.path th{text-align:right;white-space:nowrap}
+.calc table.path td:nth-child(2),.calc table.path th:nth-child(2){text-align:left}
+.calc tr[data-cpipe]{cursor:pointer}
+.calc tr[data-cpipe]:hover td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.calc tr.warnrow td{color:#a35a00}
+.calc tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.calc .wa{color:#a35a00}.calc .ba{color:#c0261d}
+.calc details.calcx{margin:8px 0}.calc details.calcx summary{cursor:pointer;font-weight:600}
+#elev .secp{stroke:#7d4fd8;stroke-width:1.5;stroke-dasharray:14 4 3 4}
 .hint.bad{color:#c0392b}
 #elTools select{width:auto;min-height:40px;font-size:14px}#elTools label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:40px}#elTools input[type=checkbox]{width:18px;height:18px}
 #elev{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;cursor:crosshair;background:var(--bg)}
@@ -292,7 +349,7 @@ table.mini td{padding:5px 6px;font-size:13px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="top"><div class="in"><div class="brand">Tưới tự động<small>thiết kế · tính toán · mô phỏng</small></div><nav class="tabs" aria-label="Các phần"><a href="#tinh-nhanh" data-tab="tinh-nhanh">Tính nhanh</a><a href="#mat-bang" data-tab="mat-bang">Mặt bằng</a><a href="#mat-dung" data-tab="mat-dung">Mặt đứng</a><a href="#so-do" data-tab="so-do">Sơ đồ nguyên lý</a><a href="#mo-phong-3d" data-tab="mo-phong-3d">Mô phỏng 3D</a><a href="#hen-gio" data-tab="hen-gio">Bộ hẹn giờ</a><a href="#thu-vien" data-tab="thu-vien">Thư viện</a></nav></div></header>
+<header class="top"><div class="in"><div class="brand">Tưới tự động<small>thiết kế · tính toán · mô phỏng</small></div><nav class="tabs" aria-label="Các phần"><a href="#tinh-nhanh" data-tab="tinh-nhanh">Tính nhanh</a><a href="#thiet-ke" data-tab="thiet-ke">Thiết kế</a><a href="#so-do" data-tab="so-do">Sơ đồ nguyên lý</a><a href="#hen-gio" data-tab="hen-gio">Bộ hẹn giờ</a><a href="#thu-vien" data-tab="thu-vien">Thư viện</a></nav></div></header>
 
 <main>
 <section class="tab" id="tab-tinh-nhanh" aria-label="Tính nhanh">
@@ -368,10 +425,10 @@ table.mini td{padding:5px 6px;font-size:13px}
 
 </section>
 
-<section class="tab" id="tab-mat-bang" aria-label="Mặt bằng">
-  <div class="pagehead band" style="padding-bottom:18px"><div class="wrap"><h2 class="h1">Mặt bằng hệ thống</h2><p>Vẽ tường, vùng tưới, ống và béc như phần mềm CAD. Mỗi điểm có cao độ z (m) nên vẽ được bơm dưới nhà đẩy lên lầu. Bộ giải thủy lực chạy ngay khi vẽ: màu béc là áp thực tế, vòng xanh là vùng phun, dấu cam là co, tê, bịt, khởi thủy tự nhận.</p></div></div>
-  <div class="band" style="padding-top:16px"><div class="wide">
-    <div class="cad">
+<section class="tab" id="tab-thiet-ke" aria-label="Thiết kế">
+  <div class="pagehead band" style="padding-bottom:14px"><div class="wrap"><h2 class="h1">Thiết kế: mặt bằng · mặt đứng · 3D</h2><p>Một mô hình chung như SketchUp: vẽ ở mặt bằng hay mặt đứng đều cập nhật ngay hai khung còn lại và mô phỏng 3D. Bắt điểm cuối, trung điểm, giao điểm, theo trục; đặt thiết bị lên ống tự chèn điểm nối; gõ số khi đang vẽ hoặc dời để có kích thước chính xác. Bảng tính bên phải cho thấy từng bước tính áp, lưu lượng.</p></div></div>
+  <div class="band" style="padding-top:14px"><div class="wide">
+    <div class="cad" id="cadBox">
       <div class="cadbar" id="cadTools"></div>
       <div class="cadbar" style="border-top:0">
         <button type="button" data-pcmd="undo" title="Ctrl+Z">Hoàn tác</button><button type="button" data-pcmd="redo" title="Ctrl+Y">Làm lại</button><span class="sep"></span>
@@ -383,11 +440,24 @@ table.mini td{padding:5px 6px;font-size:13px}
         <select id="cadLvl" style="width:auto;min-height:40px;font-size:14px" aria-label="Tầng đang vẽ" title="Chọn tầng để vẽ: đối tượng tầng khác mờ đi, cao độ nền theo sàn tầng"></select>
         <span class="sep"></span>
         <select id="cadSample" style="width:auto;min-height:40px;font-size:14px" aria-label="Bản vẽ mẫu"></select>
+        <button type="button" data-dcmd="wiz" title="Dựng nhanh nhà nhiều tầng: nguồn nước, ống đứng, ban công các lầu">Nhà nhiều tầng…</button>
         <button type="button" data-pcmd="copy">Sao chép</button><button type="button" data-pcmd="paste">Dán</button><button type="button" data-pcmd="clear">Bản vẽ mới</button>
       </div>
+      <div class="cadbar viewbar" style="border-top:0" role="group" aria-label="Khung nhìn"><span class="pill">Khung nhìn:</span>
+        <button type="button" data-lay="plan" title="Chỉ mặt bằng">Mặt bằng</button>
+        <button type="button" data-lay="elev" title="Chỉ mặt đứng">Mặt đứng</button>
+        <button type="button" data-lay="3d" title="Chỉ mô phỏng 3D">3D</button>
+        <button type="button" data-lay="plan-elev" title="Mặt bằng và mặt đứng cạnh nhau, liên kết con trỏ và đối tượng chọn">Mặt bằng + Mặt đứng</button>
+        <button type="button" data-lay="plan-3d" title="Mặt bằng và 3D cạnh nhau">Mặt bằng + 3D</button>
+        <button type="button" data-lay="all" title="Ba khung cùng lúc">Cả ba</button>
+        <span class="sep"></span>
+        <label style="font-size:14px">Hướng nhìn <select id="elDir" style="width:auto;min-height:40px;font-size:14px"><option value="front">Mặt trước (nhìn từ dưới lên)</option><option value="back">Mặt sau</option><option value="left">Mặt trái</option><option value="right">Mặt phải</option></select></label>
+        <label class="c" style="min-height:40px;font-size:14px" title="Chỉ hiện đối tượng phía sau mặt phẳng cắt (kéo đường cắt trên mặt bằng)"><input type="checkbox" id="elCut"> Mặt cắt</label>
+      </div>
       <div class="cadbar xbar" style="border-top:0"><span class="pill">Xuất hồ sơ:</span>
-        <button type="button" data-ex="plan-svg" title="Bản vẽ khổ A3, nét vector sắc nét, mở được bằng AutoCAD, Illustrator, Inkscape, trình duyệt">Bản vẽ SVG</button>
-        <button type="button" data-ex="plan-pdf" title="Mặt bằng A3 vector + sơ đồ nguyên lý + bảng khối lượng">PDF hồ sơ</button>
+        <button type="button" data-ex="plan-svg" title="Bản vẽ khổ A3, nét vector sắc nét, mở được bằng AutoCAD, Illustrator, Inkscape, trình duyệt">Mặt bằng SVG</button>
+        <button type="button" data-ex="elev-svg">Mặt đứng SVG</button><button type="button" data-ex="elev-pdf">Mặt đứng PDF</button>
+        <button type="button" data-ex="plan-pdf" title="Mặt bằng A3 vector + mặt đứng + sơ đồ nguyên lý + bảng khối lượng">PDF hồ sơ</button>
         <button type="button" data-ex="docx" title="Thuyết minh Word: bản vẽ, sơ đồ, bảng khối lượng, khu tưới">Word</button>
         <button type="button" data-ex="xlsx" title="Bảng tính khối lượng có công thức thành tiền">Excel khối lượng</button>
         <button type="button" data-ex="csv">CSV</button>
@@ -395,31 +465,24 @@ table.mini td{padding:5px 6px;font-size:13px}
         <label style="font-size:14px">Tên công trình <input id="exName" style="width:200px;min-height:40px;font-size:14px" placeholder="Hệ thống tưới…"></label>
       </div>
       <div class="cadctx" id="cadCtx"></div>
-      <div class="canvas"><svg id="cad" role="application" aria-label="Bản vẽ mặt bằng"></svg>
-        <div class="legend"><span><i style="background:#2fbf5b"></i>đủ áp</span><span><i style="background:#f0a400"></i>thiếu áp</span><span><i style="background:#e0352b"></i>không ra nước</span><span><i style="background:#c04fd8"></i>quá áp</span><span><i style="background:#9aa7b2"></i>khu đang tắt</span></div>
-        <div class="cadstat" id="cadStat"></div></div>
+      <div class="panes lay-plan" id="panes">
+        <div class="pane" data-pane="plan"><div class="canvas"><svg id="cad" role="application" aria-label="Bản vẽ mặt bằng"></svg>
+          <div class="ptag">Mặt bằng</div>
+          <div class="legend"><span><i style="background:#2fbf5b"></i>đủ áp</span><span><i style="background:#f0a400"></i>thiếu áp</span><span><i style="background:#e0352b"></i>không ra nước</span><span><i style="background:#c04fd8"></i>quá áp</span><span><i style="background:#9aa7b2"></i>khu đang tắt</span></div>
+          <div class="cadstat" id="cadStat"></div></div></div>
+        <div class="pane" data-pane="elev" hidden><div class="canvas"><svg id="elev" role="application" aria-label="Bản vẽ mặt đứng"></svg>
+          <div class="ptag" id="elTag">Mặt đứng</div>
+          <div class="cadstat" id="elStat"></div></div></div>
+        <div class="pane" data-pane="3d" hidden><div class="v3" id="v3"><div class="v3msg" id="v3msg">Đang tải bộ dựng 3D…</div></div></div>
+        <label class="vcb" title="Gõ số khi đang vẽ hoặc ngay sau khi dời/kéo đẩy rồi Enter. Chữ nhật: rộng;dài. Nhân bản: x5"><span>Kích thước</span><input id="vcbIn" autocomplete="off" spellcheck="false" placeholder="gõ số…"><em>m</em></label>
+      </div>
       <aside class="cadside" id="cadSide"></aside>
     </div>
     <div class="card" id="cadImp" hidden style="margin-top:12px"><label class="f"><span>Dán JSON bản vẽ</span><textarea id="cadImpTxt" spellcheck="false"></textarea></label><div class="btns"><button class="pri" type="button" data-pcmd="load">Nạp bản vẽ</button></div></div>
     <div class="layers" id="cadLayers">Lớp hiển thị:
       <label><input type="checkbox" data-layer="grid" checked> Lưới</label><label><input type="checkbox" data-layer="walls" checked> Tường</label><label><input type="checkbox" data-layer="areas" checked> Vùng tưới</label><label><input type="checkbox" data-layer="cover" checked> Bán kính phun</label><label><input type="checkbox" data-layer="plants" checked> Cây</label><label><input type="checkbox" data-layer="pipes" checked> Ống</label><label><input type="checkbox" data-layer="links" checked> Dây nối béc</label><label><input type="checkbox" data-layer="fits" checked> Phụ kiện</label><label><input type="checkbox" data-layer="items" checked> Béc, thiết bị</label><label><input type="checkbox" data-layer="labels" checked> Chữ</label><label><input type="checkbox" data-layer="dims" checked> Kích thước</label>
     </div>
-    <section style="margin-top:22px"><h2 class="sec">Bóc vật tư từ mặt bằng</h2><p class="sub">Ống cộng 10% dự phòng. Phụ kiện đếm từ các điểm nối trên bản vẽ. Giá tham khảo thị trường, đồng.</p><div class="scroll"><table class="stack" id="cadBom"></table></div></section>
-  </div></div>
-</section>
-
-<section class="tab" id="tab-mat-dung" aria-label="Mặt đứng">
-  <div class="pagehead band" style="padding-bottom:18px"><div class="wrap"><h2 class="h1">Mặt đứng công trình</h2><p>Nhìn hệ thống theo chiều cao: nguồn nước ở tầng trệt, ống đứng lên các lầu, nhánh ra từng ban công. Vạch xanh trên mỗi béc là cột áp còn lại (cao 1 m = 0,1 bar). Kéo béc, cây, đỉnh ống để đổi cao độ; mọi thay đổi dùng chung với Mặt bằng và Mô phỏng 3D.</p></div></div>
-  <div class="band" style="padding-top:16px"><div class="wide">
-    <div class="cad">
-      <div class="cadbar" id="elTools"></div>
-      <div class="cadbar xbar" style="border-top:0"><span class="pill">Xuất:</span><button type="button" data-ex="elev-svg">Mặt đứng SVG</button><button type="button" data-ex="elev-pdf">Mặt đứng PDF</button><button type="button" data-pcmd="undo">Hoàn tác</button><button type="button" data-pcmd="redo">Làm lại</button></div>
-      <div class="cadctx" id="elCtx"></div>
-      <div class="canvas"><svg id="elev" role="application" aria-label="Bản vẽ mặt đứng"></svg>
-        <div class="legend"><span><i style="background:#2fbf5b"></i>đủ áp</span><span><i style="background:#f0a400"></i>thiếu áp</span><span><i style="background:#e0352b"></i>không ra nước</span><span><i style="background:#c04fd8"></i>quá áp</span><span><i style="background:#3898ec"></i>cột áp</span></div>
-        <div class="cadstat" id="elStat"></div></div>
-      <aside class="cadside" id="elSide"></aside>
-    </div>
+    <section style="margin-top:22px" id="boqSec"><h2 class="sec">Bảng thống kê khối lượng</h2><p class="sub">Số lượng tự bóc từ bản vẽ (ống cộng hao hụt, phụ kiện đếm từ điểm nối). Sửa được tên, số lượng, đơn giá; thêm dòng cho vật tư không có trong thư viện. Ô đã sửa tô vàng, bấm ↺ để trở về số tự tính. Xuất Excel/CSV dùng đúng bảng này.</p><div id="boq"></div></section>
     <dialog class="edlg" id="elWiz"><h3>Dựng nhanh nhà nhiều tầng</h3><div id="elWizBody"></div><div class="btns"><button type="button" class="pri" data-ecmd="wizGo">Dựng bản vẽ</button><button type="button" data-ecmd="wizX">Hủy</button></div></dialog>
   </div></div>
 </section>
@@ -430,14 +493,6 @@ table.mini td{padding:5px 6px;font-size:13px}
     <div class="libbar"><span class="pill">Lấy dữ liệu từ:</span><button type="button" data-sch="plan" aria-pressed="true">Mặt bằng</button><button type="button" data-sch="quick" aria-pressed="false">Tính nhanh</button><span style="flex:1"></span><button type="button" data-ex="sch-svg">Xuất sơ đồ SVG</button><button type="button" data-ex="sch-pdf">Xuất sơ đồ PDF</button><button type="button" data-ex="sch-png">Ảnh PNG</button></div>
     <div class="schwrap"><svg id="prin" role="img" aria-label="Sơ đồ nguyên lý hệ thống tưới"></svg></div>
     <p class="note" id="prinNote"></p>
-  </div></div>
-</section>
-
-<section class="tab" id="tab-mo-phong-3d" aria-label="Mô phỏng 3D">
-  <div class="pagehead band" style="padding-bottom:18px"><div class="wrap"><h2 class="h1">Mô phỏng 3D</h2><p>Dựng lại mặt bằng thành không gian 3D: tường, ống, bơm, béc phun theo áp thực tế. Lớp màu trên nền là lượng nước đã tưới (mm); bảng góc phải cho biết bao lâu thì đủ nước cho từng vùng.</p></div></div>
-  <div class="band" style="padding-top:16px"><div class="wide">
-    <div class="v3" id="v3"><div class="v3msg" id="v3msg">Đang tải bộ dựng 3D…</div></div>
-    <p class="note">Kéo để xoay, cuộn hoặc chụm hai ngón để phóng, kéo chuột phải hoặc hai ngón để dời. Hạt nước minh họa quỹ đạo; lượng nước tính theo lưu lượng thủy lực và bán kính phun.</p>
   </div></div>
 </section>
 
@@ -461,10 +516,14 @@ table.mini td{padding:5px 6px;font-size:13px}
 <script src="plants.js"></script>
 <script src="network.js"></script>
 <script src="building.js"></script>
+<script src="layout.js"></script>
 <script src="app.js"></script>
 <script src="quick.js"></script>
+<script src="design.js"></script>
 <script src="plan.js"></script>
 <script src="elevation.js"></script>
+<script src="calc.js"></script>
+<script src="boq.js"></script>
 <script src="schematic.js"></script>
 <script src="controller.js"></script>
 <script src="library.js"></script>

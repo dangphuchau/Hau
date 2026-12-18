@@ -4,7 +4,7 @@
   "description": "Mô hình thủy lực tính nhanh hệ thống tưới tự động: bơm, ống 4/16/20 mm, béc, hẹn giờ.",
   "main": "model.js",
   "scripts": {
-    "test": "node --test test/model.test.js test/network.test.js test/library.test.js test/shapes.test.js"
+    "test": "node --test test/model.test.js test/network.test.js test/library.test.js test/shapes.test.js test/source.test.js test/layout.test.js"
   },
   "license": "MIT"
 }

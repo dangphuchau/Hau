@@ -52,7 +52,7 @@
     if (!src) return null;
     const z = num(src.z, 0);
     if (src.src === 'well') return z - Math.max(0, num(src.depth, 5));
-    if (src.src === 'tap') return z;
+    if (src.src === 'tap' || src.src === 'main' || src.src === 'floortap') return z;
     return z + Math.max(0, num(src.water, 1));
   }
 
@@ -120,17 +120,28 @@
         addEdge(nodeAt(p), nodeAt(q), s.type, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), { pid: s.pid });
       }
     });
-    // gắn thiết bị vào nút
-    function findNode(x, y, z) {
+    // gắn thiết bị vào nút (bồn/bể chỉ nhận nút ở đáy, dưới mặt nước)
+    function findNode(x, y, z, zmax) {
       let best = -1, bd = Infinity;
-      for (const n of nodes) { const dd = Math.hypot(n.x - x, n.y - y); if (dd < 0.06) { const s = dd * 10 + Math.abs(n.z - (z == null ? n.z : z)); if (s < bd) { bd = s; best = n.id; } } }
+      for (const n of nodes) { if (zmax != null && n.z > zmax) continue; const dd = Math.hypot(n.x - x, n.y - y); if (dd < 0.06) { const s = dd * 10 + Math.abs(n.z - (z == null ? n.z : z)); if (s < bd) { bd = s; best = n.id; } } }
       return best;
     }
+    const isTank = it => it.kind === 'source' && (it.src === 'roof' || it.src === 'ground');
     const itemNode = new Map();
     for (const it of items) {
       if (!HYD.has(it.kind)) continue;
-      const n = findNode(it.x, it.y, it.z);
+      const n = findNode(it.x, it.y, it.z, isTank(it) ? waterLevel(it) + 0.2 : null);
       if (n >= 0) { nodes[n].items.push(it); itemNode.set(it.id, n); }
+    }
+    // miệng bồn: đầu ống cụt đổ vào bồn từ trên mặt nước (ống cấp có phao) → cửa xả tự do
+    const inlets = [];
+    for (const tk of items.filter(isTank)) {
+      const wl = waterLevel(tk), cap = num(tk.cap, 1000), T = (CAT.TANKS || []).find(t => t.L >= cap) || { d: cap <= 120 ? 0.5 : 1.2, h: 1.5 };
+      const rr = Math.max(0.6, (T.d || 1) / 2 + 0.3);
+      for (const n of nodes) {
+        if (n.emitter || n.items.length || n.adj.length !== 1 || n.inlet) continue;
+        if (Math.hypot(n.x - tk.x, n.y - tk.y) <= rr && n.z > wl - 0.05 && n.z <= num(tk.z, 0) + (T.h || 1.5) + 1) { n.inlet = tk; inlets.push(n.id); }
+      }
     }
     // béc: nút riêng + dây nối
     const emitters = [];
@@ -147,31 +158,47 @@
       addEdge(host, id, type, L, { link: true, direct, item: l.it.id });
       emitters.push({ node: id, it: l.it, host, d: l.d, tube: type, L, direct });
     }
-    // gốc
-    const pump = items.find(i => i.kind === 'pump'), src = items.find(i => i.kind === 'source');
-    const rootItem = pump || src;
-    let root = rootItem ? itemNode.get(rootItem.id) : undefined;
-    if (!rootItem) warn.push({ lvl: 'bad', text: 'Chưa đặt nguồn nước (nước máy, bồn, giếng) hoặc bơm.' });
-    else if (root == null) warn.push({ lvl: 'bad', text: `${pump ? 'Bơm' : 'Nguồn nước'} chưa nối vào đầu ống nào – đặt ${pump ? 'bơm' : 'nguồn'} đúng tại đầu một đường ống.` });
-    // cây BFS
-    const parent = new Int32Array(nodes.length).fill(-1), pEdge = new Int32Array(nodes.length).fill(-1), order = [];
+    // gốc: mỗi mạng liên thông một gốc, ưu tiên bơm > bồn/bể > thủy cục > vòi
+    const pri = it => it.kind === 'pump' ? 0 : isTank(it) ? 1 : it.src === 'main' ? 2 : it.src === 'well' ? 4 : 3;
+    const cands = items.filter(i => (i.kind === 'pump' || i.kind === 'source') && itemNode.has(i.id)).sort((a, b) => pri(a) - pri(b));
+    const sources = items.filter(i => i.kind === 'source');
+    if (!items.some(i => i.kind === 'pump' || i.kind === 'source')) warn.push({ lvl: 'bad', text: 'Chưa đặt nguồn nước (thủy cục, vòi, bồn, giếng) hoặc bơm.' });
+    else if (!cands.length) { const pp = items.find(i => i.kind === 'pump'); warn.push({ lvl: 'bad', text: `${pp ? 'Bơm' : 'Nguồn nước'} chưa nối vào đầu ống nào – đặt ${pp ? 'bơm' : 'nguồn'} đúng tại đầu một đường ống.` }); }
+    const parent = new Int32Array(nodes.length).fill(-1), pEdge = new Int32Array(nodes.length).fill(-1), comp = new Int32Array(nodes.length).fill(-1), order = [];
+    const seen = new Uint8Array(nodes.length), used = new Uint8Array(edges.length), comps = [];
     let loops = 0;
-    if (root != null) {
-      const seen = new Uint8Array(nodes.length), used = new Uint8Array(edges.length);
-      seen[root] = 1; order.push(root);
-      for (let h = 0; h < order.length; h++) {
-        const n = order[h];
+    for (const it of cands) {
+      const r0 = itemNode.get(it.id); if (seen[r0]) continue;
+      const ci = comps.length, ord = [r0]; seen[r0] = 1; comp[r0] = ci;
+      for (let h = 0; h < ord.length; h++) {
+        const n = ord[h];
         for (const eid of nodes[n].adj) {
           if (used[eid]) continue; used[eid] = 1;
           const e = edges[eid], m = e.a === n ? e.b : e.a;
           if (seen[m]) { loops++; continue; }
-          seen[m] = 1; parent[m] = n; pEdge[m] = eid; order.push(m);
+          seen[m] = 1; parent[m] = n; pEdge[m] = eid; comp[m] = ci; ord.push(m);
         }
       }
+      order.push(...ord);
+      comps.push({ i: ci, root: r0, rootItem: it, pump: it.kind === 'pump' ? it : null, src: it.kind === 'source' ? it : null, order: ord, emit: 0, inlets: ord.filter(n => nodes[n].inlet) });
+    }
+    for (const c of comps) {
+      c.emit = emitters.filter(e => comp[e.node] === c.i).length;
+      if (c.pump) {
+        const inC = sources.filter(s => itemNode.has(s.id) && comp[itemNode.get(s.id)] === c.i);
+        const free = sources.filter(s => !itemNode.has(s.id) || !comps.some(k => k.rootItem === s));
+        const pool = inC.length ? inC : free.length ? free : sources;
+        c.src = pool.slice().sort((a, b) => Math.hypot(a.x - c.pump.x, a.y - c.pump.y) - Math.hypot(b.x - c.pump.x, b.y - c.pump.y))[0] || null;
+      }
+    }
+    let main = 0; comps.forEach((c, i) => { if (c.emit > comps[main].emit) main = i; });
+    const M0 = comps[main] || {};
+    if (comps.length) {
       const unreached = emitters.filter(e => !seen[e.node]).length;
       if (unreached) warn.push({ lvl: 'warn', text: `${unreached} béc nằm trên ống không nối về nguồn.` });
       if (loops) warn.push({ lvl: 'info', text: `Mạng có ${loops} vòng khép kín; mô hình tính theo cây nên bỏ qua ${loops} đoạn để mở vòng.` });
     }
+    const root = M0.root, rootItem = M0.rootItem, pump = M0.pump || null, src = M0.src || (comps.length ? null : sources[0] || null);
     const children = nodes.map(() => []);
     for (const n of order) if (parent[n] >= 0) children[parent[n]].push(n);
     // khu tưới theo van điện từ phía trên
@@ -181,15 +208,19 @@
       zone[n] = v ? String(v.zone || 1) : parent[n] >= 0 ? zone[parent[n]] : null;
     }
     const zones = [...new Set(items.filter(i => i.kind === 'valve' && itemNode.has(i.id)).map(i => String(i.zone || 1)))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
-    return { plan, nodes, edges, emitters, root, rootItem, pump, src, order, parent, pEdge, children, zone, zones, warn, itemNode };
+    return { plan, nodes, edges, emitters, root, rootItem, pump, src, order, parent, pEdge, children, zone, zones, warn, itemNode, comps, comp, main, inlets };
   }
 
   /* ---------- Thủy lực ---------- */
-  function devLoss(node, q) {
+  // tổn thất qua thiết bị đặt tại nút (vòi/thủy cục nằm giữa đường ống tính như van khóa mở hết)
+  function devLoss(node, q, skip) {
     let h = 0;
     for (const it of node.items) {
-      const eq = EQUIP[it.model] || EQUIP[{ filter: 'filter34', valve: 'sv24', check: 'check', ball: 'ball', meter: 'meter', venturi: 'venturi' }[it.kind]];
-      if (!eq || !eq.dp || it.kind === 'prv') continue;
+      if (it === skip || it.kind === 'prv' || it.kind === 'pump') continue;
+      const k = it.kind === 'source' ? (it.src === 'main' ? 'meter' : it.src === 'tap' || it.src === 'floortap' ? 'ball' : null) : it.model;
+      if (!k) continue;
+      const eq = EQUIP[k] || EQUIP[{ filter: 'filter34', valve: 'sv24', check: 'check', ball: 'ball', meter: 'meter', venturi: 'venturi' }[it.kind]];
+      if (!eq || !eq.dp) continue;
       h += eq.dp * (q / eq.q0) ** 2 + (eq.c || 0);
     }
     return h;
@@ -200,70 +231,106 @@
     if (e.link && !e.direct) h += K_MICRO * vel(q, p) ** 2 / (2 * G);
     return h;
   }
-
-  function sourceFn(G0) {
-    const { pump, src } = G0, root = G0.nodes[G0.root];
-    const tap = src && src.src === 'tap';
-    const Ptap = q => Math.max(0, num(src.bar, 2)) * BAR * (1 - (q / (Math.max(0.1, num(src.lpm, 15)) * 60)) ** 2);
+  const f2 = v => (Number.isFinite(v) ? v : 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+  // Áp đo tại vòi: P(q) = P0·(1 − (q/qmax)²)
+  const measured = (bar, lpm) => q => Math.max(0, bar) * BAR * (1 - (q / (Math.max(0.1, lpm) * 60)) ** 2);
+  // Vòi ở tầng: nguồn cấp của nhà (bồn mái hoặc thủy cục) trừ chênh cao, ma sát ống cấp trong nhà và tổn thất qua vòi
+  function houseTap(src, plan) {
+    const feed = src.feed || 'roof', z = num(src.z, 0), pipe = PIPES[src.house] || PIPES.ppr25, steps = [];
+    if (feed === 'measured') { const b = num(src.bar, 1.5), l = num(src.lpm, 15); steps.push(['Áp đo tại vòi khi đóng', `${f2(b)} bar = ${f2(b * BAR)} m`]); return { H: measured(b, l), Hs: b * BAR, steps, label: 'Vòi tầng (áp đo)' }; }
+    let Hs, Lv;
+    if (feed === 'main') {
+      const b = num(src.mainBar, 1.2), zm = num(src.meterZ, 0);
+      Hs = b * BAR - (z - zm); Lv = Math.abs(z - zm);
+      steps.push(['Áp thủy cục tại đồng hồ', `${f2(b)} bar = ${f2(b * BAR)} m`], ['Chênh cao vòi – đồng hồ', `${f2(z)} − ${f2(zm)} = ${f2(z - zm)} m`], ['Cột áp tĩnh tại vòi', `${f2(b * BAR)} − ${f2(z - zm)} = ${f2(Hs)} m`]);
+    } else {
+      const tk = (plan.items || []).find(i => i.kind === 'source' && i.src === 'roof');
+      const wl = src.tankWl != null && src.tankWl !== '' ? num(src.tankWl, z + 6) : tk ? waterLevel(tk) : z + 6;
+      Hs = wl - z; Lv = Math.abs(Hs);
+      steps.push(['Mực nước bồn mái', `${f2(wl)} m${tk && (src.tankWl == null || src.tankWl === '') ? ' (lấy từ bồn mái trên bản vẽ)' : ''}`], ['Cột áp tĩnh tại vòi', `${f2(wl)} − ${f2(z)} = ${f2(Hs)} m (${f2(Hs / BAR)} bar)`]);
+    }
+    const L = num(src.houseL, Lv + 6), K = 3;
+    steps.push(['Ống cấp trong nhà', `${pipe.name}, dài ${f2(L)} m; vòi K = ${K}`]);
+    return { H: q => Hs - headLoss(q, L, pipe, 0.3) - K * vel(q, pipe) ** 2 / (2 * G), Hs, L, pipe, steps, label: 'Vòi tầng · ' + (feed === 'main' ? 'thủy cục' : 'bồn mái') };
+  }
+  function sourceFn(G0, c) {
+    c = c || (G0.comps && G0.comps[G0.main]) || {};
+    const pump = c.pump, src = c.src, root = G0.nodes[c.root], plan = G0.plan;
+    const tapLike = src && (src.src === 'tap' || src.src === 'main' || src.src === 'floortap');
+    const tapFn = !tapLike ? null : src.src === 'floortap' ? houseTap(src, plan) : { H: measured(num(src.bar, src.src === 'main' ? 1.2 : 2), num(src.lpm, src.src === 'main' ? 25 : 15)), Hs: num(src.bar, src.src === 'main' ? 1.2 : 2) * BAR, steps: [['Áp ' + (src.src === 'main' ? 'thủy cục tại đồng hồ' : 'nước máy khi đóng vòi'), `${f2(num(src.bar, src.src === 'main' ? 1.2 : 2))} bar; mở hết ${f2(num(src.lpm, src.src === 'main' ? 25 : 15))} L/ph`]], label: src.src === 'main' ? 'Thủy cục' : 'Nước máy' };
     if (pump) {
       const p = pump.pump === 'custom' ? Object.assign({ hmax: 20, qmax: 30, n: 1.3, w: 100 }, pump.custom) : PUMPS[pump.pump] || PUMPS.per200;
-      const wl = src ? waterLevel(src) : root.z - 0.5;
-      return { pump: p, wl, H: q => pumpHead(p, q) + (tap ? Ptap(q) : 0) - (root.z - wl), lift: root.z - wl, label: p.name };
+      const wl = src && !tapLike ? waterLevel(src) : root.z - 0.5;
+      const lift = tapLike ? 0 : root.z - wl;
+      return { pump: p, wl, H: q => pumpHead(p, q) + (tapFn ? tapFn.H(q) - (root.z - num(src.z, root.z)) : -(root.z - wl)), lift, label: p.name, tap: tapFn, steps: tapFn ? tapFn.steps : [] };
     }
-    if (!src) return { H: () => 0 };
-    if (tap) return { H: Ptap, label: 'Nước máy' };
-    if (src.src === 'well') return { H: () => 0, label: 'Giếng (cần bơm)' };
-    return { H: () => Math.max(0, num(src.water, 1)), label: 'Bồn tự chảy' };
+    if (!src) return { H: () => 0, steps: [] };
+    if (tapFn) return Object.assign({}, tapFn, { H: q => tapFn.H(q) + (num(src.z, root.z) - root.z) });
+    if (src.src === 'well') return { H: () => 0, label: 'Giếng (cần bơm)', steps: [] };
+    return { H: () => Math.max(0, num(src.water, 1)) + (num(src.z, root.z) - root.z), label: src.src === 'roof' ? 'Bồn mái tự chảy' : 'Bồn/bể tự chảy', wl: waterLevel(src), steps: [['Mực nước trong bồn', `${f2(num(src.z, 0))} + ${f2(num(src.water, 1))} = ${f2(waterLevel(src))} m`]] };
   }
+  // Ống đổ tự do vào bồn (qua phao): q = Cd·A·√(2gP)
+  const CD_IN = 0.35;
+  const qInlet = (pipe, P) => P > 0 ? CD_IN * Math.PI * (pipe.id / 1000) ** 2 / 4 * Math.sqrt(2 * G * P) * 3.6e6 : 0;
 
   // active: Set khu đang mở (null = tất cả)
   function solve(G0, active) {
-    const { nodes, order, parent, pEdge, children } = G0;
+    const { nodes, parent, pEdge, children } = G0;
     const out = { ok: false, Q: 0, P: null, q: null, warn: [] };
-    if (G0.root == null || !order.length) return out;
-    const N = nodes.length, src = sourceFn(G0);
-    const alive = new Uint8Array(N);
+    const comps = G0.comps || [];
+    if (!comps.length) return out;
+    const N = nodes.length, alive = new Uint8Array(N);
     const closed = n => { const v = nodes[n].items.find(i => i.kind === 'valve'); return v && active && !active.has(String(v.zone || 1)); };
-    for (const n of order) alive[n] = parent[n] < 0 ? 1 : alive[parent[n]] && !closed(parent[n]) ? 1 : 0;
     const spec = new Map();
     for (const e of G0.emitters) spec.set(e.node, emitterSpec(e.it));
     const prvSet = n => { const p = nodes[n].items.find(i => i.kind === 'prv'); return p ? num(p.set, 1.5) * BAR : null; };
-    const H0 = src.H(0), zr = nodes[G0.root].z;
-    let P = new Float64Array(N), Pn = new Float64Array(N), Q = new Float64Array(N);
-    for (const n of order) P[n] = H0 - (nodes[n].z - zr);
-    let w = 0.7, prev = Infinity, it = 0, diff = 0;
-    for (; it < 4000; it++) {
-      for (let k = order.length - 1; k >= 0; k--) {
-        const n = order[k];
-        if (!alive[n]) { Q[n] = 0; continue; }
-        let s = spec.has(n) ? qEmit(spec.get(n), P[n]) : 0;
-        if (!closed(n)) for (const c of children[n]) s += Q[c];
-        Q[n] = s;
+    const inPipe = n => PIPES[G0.edges[pEdge[n]] ? G0.edges[pEdge[n]].type : 'pe16'] || PIPES.pe16;
+    const P = new Float64Array(N), Pn = new Float64Array(N), Q = new Float64Array(N);
+    out.comps = []; out.iter = 0; out.conv = true;
+    for (const c of comps) {
+      const order = c.order, src = sourceFn(G0, c), r0 = c.root, rootIt = c.rootItem;
+      for (const n of order) alive[n] = parent[n] < 0 ? 1 : alive[parent[n]] && !closed(parent[n]) ? 1 : 0;
+      const H0 = src.H(0), zr = nodes[r0].z;
+      for (const n of order) P[n] = H0 - (nodes[n].z - zr);
+      const dem = n => spec.has(n) ? qEmit(spec.get(n), P[n]) : nodes[n].inlet ? qInlet(inPipe(n), P[n]) : 0;
+      let w = 0.7, prev = Infinity, it = 0, diff = 0;
+      for (; it < 4000; it++) {
+        for (let k = order.length - 1; k >= 0; k--) {
+          const n = order[k];
+          if (!alive[n]) { Q[n] = 0; continue; }
+          let s = dem(n);
+          if (!closed(n)) for (const ch of children[n]) s += Q[ch];
+          Q[n] = s;
+        }
+        Pn[r0] = src.H(Q[r0]);
+        for (let k = 1; k < order.length; k++) {
+          const n = order[k], p = parent[n];
+          let o = Pn[p] - devLoss(nodes[p], Q[p], p === r0 ? rootIt : null);
+          const s = prvSet(p); if (s != null) o = Math.min(o, s);
+          Pn[n] = o - edgeLoss(G0.edges[pEdge[n]], Q[n]) - (nodes[n].z - nodes[p].z);
+        }
+        diff = 0;
+        for (const n of order) { const d = Pn[n] - P[n]; if (Math.abs(d) > diff) diff = Math.abs(d); P[n] += w * d; }
+        if (diff < 1e-5) break;
+        if (diff > prev * 1.02) w = Math.max(0.03, w * 0.6);
+        prev = diff;
       }
-      Pn[G0.root] = src.H(Q[G0.root]);
-      for (let k = 1; k < order.length; k++) {
-        const n = order[k], p = parent[n];
-        let o = Pn[p] - devLoss(nodes[p], Q[p]);
-        const s = prvSet(p); if (s != null) o = Math.min(o, s);
-        Pn[n] = o - edgeLoss(G0.edges[pEdge[n]], Q[n]) - (nodes[n].z - nodes[p].z);
-      }
-      diff = 0;
-      for (const n of order) { const d = Pn[n] - P[n]; if (Math.abs(d) > diff) diff = Math.abs(d); P[n] += w * d; }
-      if (diff < 1e-5) break;
-      if (diff > prev * 1.02) w = Math.max(0.03, w * 0.6);
-      prev = diff;
+      const conv = diff < 1e-3;
+      out.iter = Math.max(out.iter, it); out.conv = out.conv && conv;
+      const rc = { i: c.i, root: r0, rootItem: rootIt, Q: Q[r0], Hroot: P[r0], src, conv, emit: c.emit,
+        inlets: c.inlets.map(n => ({ node: n, tank: nodes[n].inlet, P: P[n], q: alive[n] ? qInlet(inPipe(n), P[n]) : 0 })) };
+      if (src.pump) rc.Hpump = pumpHead(src.pump, Q[r0]);
+      out.comps.push(rc);
     }
-    out.iter = it; out.conv = diff < 1e-3;
-    // kết quả
-    out.P = P; out.Q = Q[G0.root]; out.alive = alive; out.flow = Q;
-    out.Hroot = P[G0.root];
-    out.src = src;
-    if (src.pump) out.Hpump = pumpHead(src.pump, out.Q);
+    const main = out.comps[G0.main] || out.comps[0];
+    out.P = P; out.Q = main.Q; out.alive = alive; out.flow = Q;
+    out.Hroot = main.Hroot; out.src = main.src; out.main = G0.main;
+    if (main.Hpump != null) out.Hpump = main.Hpump;
     out.emitters = G0.emitters.map(e => {
       const sp = spec.get(e.node), Pe = P[e.node], q = alive[e.node] ? qEmit(sp, Pe) : 0;
       const st = !alive[e.node] ? 'off' : q < 0.02 * sp.qn ? 'dry' : Pe < sp.pminM - 1e-6 ? 'low' : Pe > sp.pmaxM + 1e-6 ? 'high' : 'ok';
       const rEff = (EMITTERS[e.it.em] || {}).r ? (EMITTERS[e.it.em].r * Math.min(1.15, Math.sqrt(Math.max(0, Pe) / sp.pnM))) : 0;
-      return { id: e.it.id, it: e.it, q, Pe, st, spec: sp, zone: G0.zone[e.node], r: rEff, tube: e.tube, L: e.L, direct: e.direct };
+      return { id: e.it.id, it: e.it, q, Pe, st, spec: sp, zone: G0.zone[e.node], r: rEff, tube: e.tube, L: e.L, direct: e.direct, comp: G0.comp[e.node] };
     });
     out.edges = G0.edges.map(e => {
       const child = parent[e.b] === e.a ? e.b : parent[e.a] === e.b ? e.a : -1;
@@ -275,11 +342,32 @@
     return out;
   }
 
+  // Đường từ gốc tới một nút: từng đoạn ống với lưu lượng, vận tốc, ma sát (cho bảng tính)
+  function pathTo(G0, r, node) {
+    const rows = [], { nodes, parent, pEdge, edges } = G0;
+    if (!r || !r.ok || node == null || node < 0 || G0.comp[node] < 0) return null;
+    const chain = []; for (let n = node; n >= 0; n = parent[n]) chain.push(n);
+    chain.reverse();
+    const c = r.comps.find(x => x.i === G0.comp[node]);
+    for (let k = 1; k < chain.length; k++) {
+      const n = chain[k], p = chain[k - 1], e = edges[pEdge[n]], pipe = PIPES[e.type], q = r.flow[n];
+      const D = pipe.id / 1000, v = vel(q, pipe), Re = v * D / M.NU, lam = M.friction(Re, pipe.eps / pipe.id);
+      const hf = edgeLoss(e, q), dev = devLoss(nodes[p], r.flow[p], p === c.root ? c.rootItem : null), prv = nodes[p].items.find(i => i.kind === 'prv');
+      rows.push({ from: p, to: n, e, pipe, L: e.L, q, v, Re, lam, hf, dev, devItems: nodes[p].items.filter(i => i.kind !== 'pump' && i !== c.rootItem && i.kind !== 'prv'), prv: prv ? num(prv.set, 1.5) * BAR : null, dz: nodes[n].z - nodes[p].z, P: r.P[n], Pfrom: r.P[p], link: !!e.link, pid: e.pid });
+    }
+    return { comp: c, rows };
+  }
+
   function warnings(G0, r) {
     const w = [], f = (v, d) => (Number.isFinite(v) ? v : 0).toLocaleString('vi-VN', { maximumFractionDigits: d == null ? 1 : d });
     const on = r.emitters.filter(e => e.st !== 'off');
     if (!r.conv) w.push({ lvl: 'warn', text: 'Lời giải chưa hội tụ hoàn toàn – kiểm tra ống quá nhỏ hoặc béc quá lớn.' });
-    if (on.length && r.Q < 0.01) w.push({ lvl: 'bad', text: 'Không có nước tới béc: nguồn không đủ áp để vượt độ cao và ma sát.' });
+    for (const c of r.comps || []) for (const t of c.inlets) {
+      if (t.q < 1) w.push({ lvl: 'bad', text: `Nước không lên tới ${t.tank.src === 'roof' ? 'bồn mái' : 'bể'} (cao độ ${f(t.tank.z, 1)} m): ${c.src.pump ? 'bơm không đủ cột áp' : 'áp nguồn không đủ'}.` });
+      else w.push({ lvl: 'info', text: `Cấp vào ${t.tank.label || (t.tank.src === 'roof' ? 'bồn mái' : 'bể')}: ${f(t.q / 60, 1)} L/ph, đầy ${f(num(t.tank.cap, 1000), 0)} L sau khoảng ${f(num(t.tank.cap, 1000) / (t.q / 60), 0)} phút.` });
+    }
+    const mainOn = r.comps && r.comps[r.main] && r.comps[r.main].emit;
+    if (on.length && mainOn && r.Q < 0.01) w.push({ lvl: 'bad', text: 'Không có nước tới béc: nguồn không đủ áp để vượt độ cao và ma sát.' });
     const cnt = s => on.filter(e => e.st === s).length;
     if (cnt('dry')) w.push({ lvl: 'bad', text: `${cnt('dry')} béc gần như không ra nước.` });
     if (cnt('low')) w.push({ lvl: 'bad', text: `${cnt('low')} béc thiếu áp (dưới áp tối thiểu).` });
@@ -292,12 +380,12 @@
       const eq = EQUIP[it.model] || EQUIP.sv24;
       if (eq.minP && r.P[n] < eq.minP * BAR && r.flow[n] > 0) w.push({ lvl: 'warn', text: `Van khu ${it.zone}: áp ${f(r.P[n] / BAR, 2)} bar < ${f(eq.minP, 1)} bar cần để mở ${eq.name}.` });
     }
-    if (r.src.pump) {
-      const p = r.src.pump, ratio = r.Q / (p.qmax * 60);
-      if (r.src.lift > (p.suct || 7) && !p.sub) w.push({ lvl: 'bad', text: `Bơm cao hơn mặt nước ${f(r.src.lift)} m, vượt khả năng tự hút ${p.suct} m.` });
-      if (p.sub && r.src.lift > 0) w.push({ lvl: 'bad', text: 'Bơm chìm phải đặt thấp hơn mặt nước.' });
+    for (const c of r.comps || []) if (c.src.pump) {
+      const p = c.src.pump, ratio = c.Q / (p.qmax * 60), src = c.src;
+      if (src.lift > (p.suct || 7) && !p.sub) w.push({ lvl: 'bad', text: `Bơm cao hơn mặt nước ${f(src.lift)} m, vượt khả năng tự hút ${p.suct} m.` });
+      if (p.sub && src.lift > 0) w.push({ lvl: 'bad', text: 'Bơm chìm phải đặt thấp hơn mặt nước.' });
       const ctl = (G0.plan.items || []).some(i => i.kind === 'tankP' || i.kind === 'psw');
-      if (p.n >= 1.3 && ratio < 0.1 && r.Q > 0) w.push(ctl ? { lvl: 'info', text: `Bơm chạy ${f(ratio * 100, 0)}% lưu lượng định mức; bình tích áp và rơ-le áp sẽ cho bơm chạy ngắt quãng, kiểm tra số lần đóng ngắt.` } : { lvl: 'warn', text: `Bơm chỉ chạy ${f(ratio * 100, 0)}% lưu lượng định mức – dễ nóng, nên dùng bơm nhỏ hơn hoặc lắp bình tích áp + rơ-le áp.` });
+      if (p.n >= 1.3 && ratio < 0.1 && c.Q > 0 && c.emit) w.push(ctl ? { lvl: 'info', text: `Bơm chạy ${f(ratio * 100, 0)}% lưu lượng định mức; bình tích áp và rơ-le áp sẽ cho bơm chạy ngắt quãng, kiểm tra số lần đóng ngắt.` } : { lvl: 'warn', text: `Bơm chỉ chạy ${f(ratio * 100, 0)}% lưu lượng định mức – dễ nóng, nên dùng bơm nhỏ hơn hoặc lắp bình tích áp + rơ-le áp.` });
     }
     return w;
   }
@@ -494,5 +582,5 @@
     return desc;
   }
 
-  return { build, solve, irrigation, plantWater, fittings, bom, describe, polyArea, inPoly, projSeg, waterLevel, linkTube, emitterSpec };
+  return { build, solve, pathTo, devLoss, edgeLoss, sourceFn, qInlet, houseTap, irrigation, plantWater, fittings, bom, describe, polyArea, inPoly, projSeg, waterLevel, linkTube, emitterSpec };
 }));

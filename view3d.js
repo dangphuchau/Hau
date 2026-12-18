@@ -10,6 +10,7 @@ let T = null, loading = null, visible = false;
 let renderer, scene, camera, world, water, hud, prog, leg;
 const cam = { th: -0.9, ph: 0.95, r: 14, tgt: [0, 0, 0] };
 const ui = { mode: 'all', play: true, speed: 60, place: '', plant: 'potM' };
+let selObj = [];
 let plan = null, G = null, cache = new Map(), cur = null, heats = [], emState = [], floorY = 0, built = '', camInit = false, plantObj = new Map(), plantL = new Map(), pick = [];
 let simT = 0, lastTs = 0, lastHeat = 0;
 
@@ -56,10 +57,10 @@ function controls() {
   el.addEventListener('pointerdown', e => {
     el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); mode = pts.size === 2 ? 'two' : e.button === 2 || e.shiftKey ? 'pan' : 'rot'; lx = e.clientX; ly = e.clientY; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
     down = pts.size === 1 && e.button === 0 ? [e.clientX, e.clientY] : null;
-    if (ui.place === 'move' && down) { const h = hitPlant(e); if (h) { pdrag = { id: h.userData.plantId, obj: h, y: h.position.y }; mode = null; el.style.cursor = 'grabbing'; } }
+    if (ui.place === 'move' && down) { const h = hitAny(e); if (h && h.t !== 'pipe') { const P = window.TuoiPlan; P.select(h.t, h.id); pdrag = { t: h.t, id: h.id, obj: h.obj, y: h.point.y, p0: h.point.clone(), o0: h.obj.position.clone() }; mode = null; el.style.cursor = 'grabbing'; } }
   });
   el.addEventListener('pointermove', e => {
-    if (pdrag) { const q = rayPlane(e, pdrag.y); if (q) pdrag.obj.position.set(q.x, pdrag.y, q.z); return; }
+    if (pdrag) { const q = rayPlane(e, pdrag.y); if (q) pdrag.obj.position.set(pdrag.o0.x + q.x - pdrag.p0.x, pdrag.o0.y, pdrag.o0.z + q.z - pdrag.p0.z); return; }
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (mode === 'two' && pts.size === 2) {
@@ -72,8 +73,13 @@ function controls() {
     else if (mode === 'pan') pan(dx, dy);
   });
   const up = e => {
-    if (pdrag) { const o = pdrag.obj.position, id = pdrag.id; pdrag = null; el.style.cursor = ''; pts.delete(e.pointerId); mode = null; window.TuoiPlan.edit(d => { const c = d.plants.find(x => x.id === id); if (c) { c.x = +o.x.toFixed(3); c.y = +o.z.toFixed(3); } }); return; }
-    if (down && ui.place && e.type === 'pointerup' && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) placeAt(e);
+    if (pdrag) {
+      const o = pdrag.obj.position, dx = +(o.x - pdrag.o0.x).toFixed(3), dy = +(o.z - pdrag.o0.z).toFixed(3), sel = { t: pdrag.t, id: pdrag.id }; pdrag = null; el.style.cursor = 'grab'; pts.delete(e.pointerId); mode = null;
+      const P = window.TuoiPlan;
+      if (Math.hypot(dx, dy) > 1e-3) { P.snapshot(); P.mover([sel]).apply([dx, dy, 0]); P.commit(); P.toast(`Đã dời ${fm(Math.hypot(dx, dy), 2)} m (ống nối đi theo)`); }
+      return;
+    }
+    if (down && e.type === 'pointerup' && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (ui.place) placeAt(e); else { const h = hitAny(e); window.TuoiPlan.select(h ? h.t : null, h ? h.id : null); } }
     down = null;
     pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!pts.size) mode = null; else { const p = [...pts.values()][0]; lx = p[0]; ly = p[1]; mode = 'rot'; } };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -87,6 +93,23 @@ function hitPlant(e) {
   const hits = ray(e).intersectObjects([...plantObj.values()], true);
   for (const h of hits) { let o = h.object; while (o && !o.userData.plantId) o = o.parent; if (o) return o; }
   return null;
+}
+// cây, béc, thiết bị, ống dưới con trỏ → { t, id, obj }
+function hitAny(e) {
+  const hits = ray(e).intersectObjects(selObj, true);
+  for (const h of hits) { let o = h.object; while (o && !o.userData.sel) o = o.parent; if (o) return Object.assign({ obj: o, point: h.point }, o.userData.sel); }
+  return null;
+}
+let hiGroup = null;
+function highlight() {
+  const P = window.TuoiPlan; if (!world || !P) return;
+  if (hiGroup) { world.remove(hiGroup); hiGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  hiGroup = new T.Group(); world.add(hiGroup);
+  const L = P.selList ? P.selList() : [];
+  for (const s0 of L) for (const o of selObj) if (o.userData.sel.t === s0.t && o.userData.sel.id === s0.id) {
+    const b = new T.Box3().setFromObject(o); if (b.isEmpty()) continue;
+    const h = new T.Box3Helper(b, 0xff7a1a); hiGroup.add(h);
+  }
 }
 function placeAt(e) {
   const P = window.TuoiPlan;
@@ -119,7 +142,7 @@ function build() {
   plan = P.doc; G = P.G;
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   world = new T.Group(); scene.add(world);
-  cache.clear(); plantObj.clear(); pick = [];
+  cache.clear(); plantObj.clear(); pick = []; selObj = []; hiGroup = null;
   // cao độ nền: chân béc thấp nhất (công trình nhiều tầng: sàn tầng thấp nhất)
   const ems = plan.items.filter(i => i.kind === 'emitter'), lv = (plan.levels || []).slice().sort((a, b) => a.z - b.z);
   floorY = ems.length ? Math.min(...ems.map(i => (+i.z || 0) - ((C.EMITTERS[i.em] || {}).h || 0))) : 0;
@@ -155,7 +178,7 @@ function build() {
     if (a.fill !== false && !(plan.plants || []).some(c => SH.inArea([c.x, c.y], a, c.z))) plants(a, az);
   }
   // cây đã bố trí trên mặt bằng
-  for (const c of plan.plants || []) { const o = makePlant(c); world.add(o); plantObj.set(c.id, o); }
+  for (const c of plan.plants || []) { const o = makePlant(c); o.userData.sel = { t: 'plant', id: c.id }; world.add(o); plantObj.set(c.id, o); selObj.push(o); }
   // tường
   for (const w of plan.walls) for (let i = 0; i + 1 < w.pts.length; i++) {
     const a = w.pts[i], b = w.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
@@ -167,7 +190,9 @@ function build() {
   for (const p of plan.pipes) {
     const pp = C.PIPES[p.type]; if (!pp) continue;
     const m = mat(/^pvc/.test(p.type) ? 0xb8c2c9 : /^ppr/.test(p.type) ? 0x3c9a62 : /^pu/.test(p.type) ? 0x5a9ccb : 0x222a30);
-    for (let i = 0; i + 1 < p.pts.length; i++) { const a = p.pts[i], b = p.pts[i + 1], o = cyl(W3(a[0], a[1], (a[2] || 0) + 0.01), W3(b[0], b[1], (b[2] || 0) + 0.01), Math.max(0.006, pp.od / 2000) * 1.4, m); if (o) world.add(o); }
+    const pg = new T.Group(); pg.userData.sel = { t: 'pipe', id: p.id };
+    for (let i = 0; i + 1 < p.pts.length; i++) { const a = p.pts[i], b = p.pts[i + 1], o = cyl(W3(a[0], a[1], (a[2] || 0) + 0.01), W3(b[0], b[1], (b[2] || 0) + 0.01), Math.max(0.006, pp.od / 2000) * 1.4, m); if (o) pg.add(o); }
+    world.add(pg); selObj.push(pg);
   }
   // dây nối béc
   if (G) for (const e of G.emitters) {
@@ -194,14 +219,14 @@ function build() {
     else if (it.kind === 'sensor') { const b = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.05, 12), mat(0xf4f4f4)); g.add(b); }
     else if (it.kind === 'tankP') { const b = new T.Mesh(new T.SphereGeometry(0.12, 16, 12), mat(0xd63b30)); b.scale.y = 1.5; b.position.y = 0.2; g.add(b); }
     else { const b = new T.Mesh(new T.BoxGeometry(0.07, 0.07, 0.07), mat(it.kind === 'prv' ? 0xb45309 : it.kind === 'filter' ? 0x1d6fa5 : 0x555555)); b.position.y = 0.035; g.add(b); }
-    world.add(g);
+    g.userData.sel = { t: 'item', id: it.id }; world.add(g); selObj.push(g);
   }
   // béc
   emState = [];
   for (const it of ems) {
     const sp = C.EMITTERS[it.em] || { pat: 'drip', h: 0.2, r: 0.2 };
     const m = new T.Mesh(sp.inline ? new T.SphereGeometry(0.012, 6, 4) : new T.CylinderGeometry(0.018, 0.025, 0.06, 8), new T.MeshStandardMaterial({ color: 0x9aa7b2 }));
-    const p = W3(it.x, it.y, +it.z || 0); m.position.set(p[0], p[1] + (sp.inline ? 0 : 0.03), p[2]); world.add(m);
+    const p = W3(it.x, it.y, +it.z || 0); m.position.set(p[0], p[1] + (sp.inline ? 0 : 0.03), p[2]); m.userData.sel = { t: 'item', id: it.id }; world.add(m); selObj.push(m);
     if (!sp.inline && sp.h > 0.15) { const st2 = cyl(W3(it.x, it.y, (+it.z || 0) - sp.h), W3(it.x, it.y, +it.z || 0), 0.004, mat(0x333333)); if (st2) world.add(st2); }
     emState.push({ it, sp, mesh: m, acc: 0, L: 0 });
   }
@@ -217,6 +242,7 @@ function build() {
   // camera: chỉ đặt lần đầu, dựng lại (đặt cây, sửa bản vẽ) giữ góc nhìn
   if (!camInit) home();
   built = JSON.stringify(plan).length + ':' + plan.items.length;
+  highlight();
   refreshSolve(true);
 }
 function home() {
@@ -453,8 +479,8 @@ function hudRender() {
     <button type="button" data-h="view">Nhìn từ trên</button><button type="button" data-h="home">Vừa khung</button>
     <span class="hsep"></span>
     <select data-h="plant" aria-label="Loại cây để đặt">${PL.GROUPS.map(g => `<optgroup label="${esc(g)}">${Object.values(PL.PLANTS).filter(p => p.group === g).map(p => `<option value="${p.key}"${p.key === ui.plant ? ' selected' : ''}>${esc(p.name.split(/[(]/)[0].trim())}</option>`).join('')}</optgroup>`).join('')}</select>
-    <button type="button" data-h="pl-add" aria-pressed="${ui.place === 'add'}">Đặt cây</button><button type="button" data-h="pl-move" aria-pressed="${ui.place === 'move'}">Dời cây</button><button type="button" data-h="pl-del" aria-pressed="${ui.place === 'del'}">Xóa cây</button>
-    ${ui.place ? `<span class="hhint">${{ add: 'Nhấp lên nền, sàn hoặc vùng để đặt cây', move: 'Kéo cây tới vị trí mới', del: 'Nhấp vào cây để xóa' }[ui.place]}</span>` : ''}`;
+    <button type="button" data-h="pl-add" aria-pressed="${ui.place === 'add'}">Đặt cây</button><button type="button" data-h="pl-move" aria-pressed="${ui.place === 'move'}" title="Kéo cây, béc, thiết bị trên mặt phẳng ngang">Dời</button><button type="button" data-h="pl-del" aria-pressed="${ui.place === 'del'}">Xóa cây</button>
+    ${ui.place ? `<span class="hhint">${{ add: 'Nhấp lên nền, sàn hoặc vùng để đặt cây', move: 'Kéo cây, béc, thiết bị tới vị trí mới; ống nối đi theo', del: 'Nhấp vào cây để xóa' }[ui.place]}</span>` : ''}`;
 }
 function onHud(e) {
   const t = e.target.closest('[data-h]'); if (!t) return;
@@ -530,6 +556,11 @@ function show() {
   size();
   if (sig() !== built) build(); else refreshSolve(true);
 }
-document.addEventListener('tab:show', e => { if (e.detail === 'mo-phong-3d') show(); else visible = false; });
+const want = () => window.TuoiDesign ? window.TuoiDesign.shows('3d') : false;
+function vis3() { if (want()) show(); else visible = false; }
+document.addEventListener('tab:show', vis3);
+document.addEventListener('design:layout', () => setTimeout(vis3, 0));
+// đối tượng đang chọn trên mặt bằng: tô sáng trong 3D
+document.addEventListener('plan:render', () => { if (visible && T) highlight(); });
 document.addEventListener('plan:calc', () => { cache.clear(); if (visible && T) { if (sig() !== built) build(); else refreshSolve(true); } });
 }

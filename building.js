@@ -12,6 +12,7 @@
   let seq = 0;
   const nid = p => p + Date.now().toString(36) + 'b' + (seq++).toString(36);
   const r3 = v => Math.round(v * 1000) / 1000;
+  const SRC = { ground: 'Bể/bồn tầng trệt + bơm tưới', tap: 'Nước máy + bơm tăng áp', roof: 'Bồn mái tự chảy, ống đứng riêng', floortap: 'Vòi nước mỗi tầng (thủy cục → bể ngầm → bơm → bồn mái → vòi)', main: 'Thủy cục trực tiếp, không bơm' };
   const DEF = { floors: 5, fh: 3.4, balc: [2, 3, 4], bw: 4, bd: 1.4, pots: 6, plant: 'potM', emit: 'drip', em: 'pc4', src: 'ground', riser: 'pvc27', branch: 'pe16', prv: true, zones: true, pump: 'auto', roofH: 1.5, name: 'Nhà phố nhiều tầng' };
 
   function pickPump(H, Qlpm) {
@@ -43,9 +44,25 @@
       zr = r3(n * fh + Math.max(0.3, +o.roofH || 1.5));
       items.push({ id: nid('s'), kind: 'source', src: 'roof', x: RX, y: RY, z: zr, water: 1.2, cap: 1000, label: 'Bồn mái 1000 L' });
       items.push({ id: nid('b'), kind: 'ball', model: 'ball', x: RX, y: RY, z: r3(n * fh + 0.3) });
+    } else if (o.src === 'floortap') {
+      // nước nhà: thủy cục → đồng hồ → bể ngầm → bơm cấp → bồn mái → ống xuống → vòi mỗi tầng
+      zr = r3(n * fh + 0.8);
+      const PX = -1.6, TX = -1.0, TY = 0.35, zTop = r3(zr + 1.7), cap = 1000;
+      const zLow = balc.length ? r3(balc[0] * fh + 0.6) : r3(fh + 0.6);
+      items.push({ id: nid('s'), kind: 'source', src: 'main', x: -3.2, y: 1.2, z: 0.3, bar: 1.2, lpm: 25, label: 'Thủy cục sau đồng hồ' });
+      items.push({ id: nid('m'), kind: 'meter', model: 'meter', x: -2.8, y: 1.2, z: 0.3 });
+      items.push({ id: nid('s'), kind: 'source', src: 'ground', x: -2.2, y: 1.2, z: -1.8, water: 1.2, cap: 2000, label: 'Bể ngầm 2 m³' });
+      pipes.push({ id: nid('l'), type: 'ppr25', pts: [[-3.2, 1.2, 0.3], [-2.2, 1.2, 0.3]], label: 'Ống thủy cục vào bể ngầm (có phao)' });
+      const Hfill = zTop + 4, fp = pickPump(Hfill, 20);
+      items.push({ id: nid('p'), kind: 'pump', pump: fp, x: PX, y: 1.2, z: 0, label: 'Bơm cấp nước lên bồn mái' });
+      pipes.push({ id: nid('l'), type: 'ppr25', pts: [[PX, 1.2, 0], [PX, TY, 0], [PX, TY, zTop], [TX - 0.3, TY, zTop]], label: 'Ống đẩy lên bồn mái PPR 25' });
+      items.push({ id: nid('s'), kind: 'source', src: 'roof', x: TX, y: TY, z: zr, water: 1.2, cap, label: 'Bồn mái 1000 L' });
+      pipes.push({ id: nid('l'), type: 'ppr25', pts: [[TX, TY, zr], ...balc.slice().reverse().map(k => [TX, TY, r3(k * fh + 0.6)])].filter((p, i, a) => i === 0 || p[2] !== a[i - 1][2]), label: 'Ống cấp xuống các tầng PPR 25' });
+      if (zLow >= zr) notes.push({ id: nid('n'), x: -1.5, y: -1, text: 'Bồn mái thấp hơn vòi tầng: nước không tự chảy được' });
     } else {
       zr = 0.1;
-      if (o.src === 'tap') items.push({ id: nid('s'), kind: 'source', src: 'tap', x: -1.2, y: 0.6, z: 0.6, bar: 1.5, lpm: 20, label: 'Nước máy' });
+      if (o.src === 'main') items.push({ id: nid('s'), kind: 'source', src: 'main', x: RX, y: 0.7, z: zr, bar: 1.2, lpm: 25, label: 'Thủy cục sau đồng hồ' });
+      else if (o.src === 'tap') items.push({ id: nid('s'), kind: 'source', src: 'tap', x: -1.2, y: 0.6, z: 0.6, bar: 1.5, lpm: 20, label: 'Nước máy' });
       else items.push({ id: nid('s'), kind: 'source', src: 'ground', x: -1.2, y: 0.7, z: 0, water: 1.2, cap: 1000, label: 'Bồn nước tầng trệt' });
     }
     // lưu lượng, cột áp cần để chọn bơm
@@ -54,7 +71,8 @@
     const pNeed = mist ? 4 : drip ? Math.max(1.2, (C.EMITTERS[em].pmin || 1) + 0.5) : 1.5;
     const H = top + 0.5 + pNeed * BAR + 6;
     let pumpKey = null;
-    if (o.src !== 'roof') {
+    const gravity = o.src === 'roof' || o.src === 'floortap' || o.src === 'main';
+    if (!gravity) {
       pumpKey = o.pump && o.pump !== 'auto' && C.PUMPS[o.pump] ? o.pump : pickPump(o.src === 'tap' ? Math.max(5, H - 1.5 * BAR) : H, Qlpm);
       items.push({ id: nid('p'), kind: 'pump', pump: pumpKey, x: RX, y: 0.7, z: zr });
       items.push({ id: nid('f'), kind: 'filter', model: 'filter34', x: RX, y: 0.5, z: zr });
@@ -64,26 +82,33 @@
       items.push({ id: nid('k'), kind: 'psw', model: 'psw', x: RX, y: 0.56, z: zr });
     }
     // ống đứng: có đỉnh tại mỗi điểm rẽ nhánh
-    const tees = balc.map(k => r3(k * fh + 0.4));
-    const riser = o.src === 'roof'
+    const tees = balc.map(k => r3(k * fh + (o.src === 'floortap' ? 0.6 : 0.4)));
+    const riser = o.src === 'floortap' ? null : o.src === 'roof'
       ? [[RX, RY, zr], ...tees.slice().reverse().map(z => [RX, RY, z])]
       : [[RX, 0.7, zr], [RX, RY, zr], ...tees.map(z => [RX, RY, z])];
-    pipes.push({ id: nid('l'), type: o.riser, pts: riser, label: `Ống đứng ${(C.PIPES[o.riser] || C.PIPES.pvc27).name.replace('Ống ', '')}` });
+    if (riser) pipes.push({ id: nid('l'), type: o.riser, pts: riser, label: `Ống đứng ${(C.PIPES[o.riser] || C.PIPES.pvc27).name.replace('Ống ', '')}` });
     const need = Math.max(2, balc.length), tk = (C.TIMERS.orbitBhyve && C.TIMERS.orbitBhyve.zones >= need) ? 'orbitBhyve' : Object.keys(C.TIMERS).find(k => !C.TIMERS[k].cycle && (C.TIMERS[k].zones || 0) >= need) || 'orbitBhyve';
-    items.push({ id: nid('t'), kind: 'timer', timer: tk, x: -1.0, y: 0.15, z: 1.4, label: 'Tủ điều khiển tầng trệt' });
+    if (o.src !== 'floortap') items.push({ id: nid('t'), kind: 'timer', timer: tk, x: -1.0, y: 0.15, z: 1.4, label: 'Tủ điều khiển tầng trệt' });
     // từng ban công
     balc.forEach((k, idx) => {
       const z = r3(k * fh), zb = tees[idx], name = levels[k].name;
       walls.push({ id: nid('w'), pts: [[0, 0], [0, bd], [bw, bd], [bw, 0]], t: 0.1, h: 1.1, z });
       areas.push({ id: nid('a'), name: `Ban công ${name}`, plant: 'Chậu vừa Ø25–35 cm', need: 2, z, fill: false, pts: [[0.12, r3(bd - 0.62)], [r3(bw - 0.12), r3(bd - 0.62)], [r3(bw - 0.12), r3(bd - 0.1)], [0.12, r3(bd - 0.1)]] });
       const VX = 0.12;
-      pipes.push({ id: nid('l'), type: o.branch === 'pe20' ? 'pe20' : 'pe16', pts: [[RX, RY, zb], [VX, RY, zb]], label: `Nhánh ${name}` });
-      if (o.zones) items.push({ id: nid('v'), kind: 'valve', model: 'sv24', zone: idx + 1, x: VX, y: RY, z: zb });
+      if (o.src === 'floortap') {
+        // vòi nước của tầng + timer gắn vòi
+        pipes.push({ id: nid('l'), type: 'ppr20', pts: [[-1.0, 0.35, zb], [-0.15, 0.35, zb]], label: `Ống cấp nước ${name}` });
+        items.push({ id: nid('s'), kind: 'source', src: 'floortap', feed: 'roof', x: -0.15, y: 0.35, z: zb, label: `Vòi nước ${name}` });
+        items.push({ id: nid('t'), kind: 'timer', timer: 'tap', x: -0.15, y: 0.5, z: r3(zb + 0.1), label: `Timer vòi ${name}` });
+        pipes.push({ id: nid('l'), type: o.branch === 'pe20' ? 'pe20' : 'pe16', pts: [[-0.15, 0.35, zb], [VX, 0.35, zb], [VX, RY, zb]], label: `Nhánh ${name}` });
+        items.push({ id: nid('v'), kind: 'valve', model: 'sv12', zone: idx + 1, x: VX, y: 0.35, z: zb, label: 'Van của timer vòi' });
+      } else pipes.push({ id: nid('l'), type: o.branch === 'pe20' ? 'pe20' : 'pe16', pts: [[RX, RY, zb], [VX, RY, zb]], label: `Nhánh ${name}` });
+      if (o.src === 'floortap') {} else if (o.zones) items.push({ id: nid('v'), kind: 'valve', model: o.src === 'main' || o.src === 'roof' ? 'sv220' : 'sv24', zone: idx + 1, x: VX, y: RY, z: zb });
       else items.push({ id: nid('b'), kind: 'ball', model: 'ball', x: VX, y: RY, z: zb });
       if (drip) {
         const yl = r3(bd - 0.2), zl = r3(z + 0.05);
         pipes.push({ id: nid('l'), type: 'pe16', pts: [[VX, RY, zb], [VX, RY, zl], [VX, yl, zl], [r3(bw - 0.12), yl, zl]], label: `Ống 16 chân lan can ${name}` });
-        if (o.prv) items.push({ id: nid('q'), kind: 'prv', model: 'prv', set: 1.8, x: VX, y: RY, z: zl });
+        if (o.prv && !gravity) items.push({ id: nid('q'), kind: 'prv', model: 'prv', set: 1.8, x: VX, y: RY, z: zl });
         const step = pots > 1 ? (bw - 0.8) / (pots - 1) : 0;
         for (let i = 0; i < pots; i++) {
           const x = r3(pots > 1 ? 0.4 + i * step : bw / 2), y = r3(bd - 0.38);
@@ -98,12 +123,12 @@
         for (let i = 0; i < Math.max(1, Math.floor(bw / 1.2)); i++) plants.push({ id: nid('c'), sp: 'hangPot', x: r3(0.6 + i * 1.2), y: ym, z, d: 0.35, h: 0.4, need: 0.4, root: 0.12, hang: 2.0 });
       }
     });
-    notes.push({ id: nid('n'), x: -1.5, y: -0.5, text: `Ống đứng tại hộp kỹ thuật, ${balc.length} ban công · ${pumpKey ? (C.PUMPS[pumpKey] || {}).name : 'tự chảy từ bồn mái'}` });
+    notes.push({ id: nid('n'), x: -1.5, y: -0.5, text: `Ống đứng tại hộp kỹ thuật, ${balc.length} ban công · ${pumpKey ? (C.PUMPS[pumpKey] || {}).name : { roof: 'tự chảy từ bồn mái', floortap: 'lấy nước từ vòi mỗi tầng (bồn mái)', main: 'thủy cục trực tiếp' }[o.src] || ''}` });
     dims.push({ id: nid('d'), a: [0, bd], b: [bw, bd], off: 0.5 });
     return {
       name: o.name || DEF.name, maxLink: 1.5, levels, walls, areas, pipes, items, plants, notes, dims, fits: {},
       build: { floors: n, fh, balc, bw, bd, pots, plant: o.plant, emit: o.emit, em, src: o.src, riser: o.riser, prv: !!o.prv, zones: !!o.zones, pump: pumpKey, Hneed: r3(H) }
     };
   }
-  return { make, DEF, pickPump, parseFloors };
+  return { make, DEF, SRC, pickPump, parseFloors };
 }));

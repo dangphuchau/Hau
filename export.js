@@ -282,7 +282,7 @@ function elevSheet(pdf) {
   for (const [g, t] of sym) { h += g(y); line(t, { x: tx + 32 }); y += row + 2; }
   y += 6; line('THÔNG SỐ CHÍNH', { b: 1, fs: 11 }); y += 15;
   for (const [kk, v] of summary().filter(r => !/^(Công trình|Ngày lập)$/.test(r[0]))) { if (y > 228 * MM) break; line(cut(kk + ': ' + v, 62), { fs: 8.5 }); y += 12; }
-  const by = 232 * MM, bx = px - 3 * MM, bw = 410 * MM - bx, rows = [['CÔNG TRÌNH', project()], ['HẠNG MỤC', `Mặt đứng hệ thống tưới (${E.dir === 'x' ? 'mặt chính' : 'mặt bên'})`], ['TỈ LỆ', `1:${N} (khổ A3)`], ['NGÀY', today()], ['THIẾT KẾ', ''], ['KIỂM TRA', ''], ['BẢN VẼ SỐ', 'TT-02']], rh = (287 * MM - by) / rows.length;
+  const by = 232 * MM, bx = px - 3 * MM, bw = 410 * MM - bx, rows = [['CÔNG TRÌNH', project()], ['HẠNG MỤC', `Mặt đứng hệ thống tưới (${E.dirName || (E.dir === 'x' ? 'mặt chính' : 'mặt bên')})`], ['TỈ LỆ', `1:${N} (khổ A3)`], ['NGÀY', today()], ['THIẾT KẾ', ''], ['KIỂM TRA', ''], ['BẢN VẼ SỐ', 'TT-02']], rh = (287 * MM - by) / rows.length;
   h += `<rect x="${bx}" y="${by}" width="${bw}" height="${287 * MM - by}" fill="#ffffff" stroke="#0f1d28" stroke-width="1"/><path d="M${bx + 22 * MM} ${by}V${287 * MM}" stroke="#0f1d28" stroke-width="0.5"/>`;
   rows.forEach(([kk, v], i) => { const yy = by + i * rh; if (i) h += `<path d="M${bx} ${yy}H${bx + bw}" stroke="#0f1d28" stroke-width="0.5"/>`; h += `<text x="${bx + 2 * MM}" y="${yy + rh / 2 + 3}" font-size="8" fill="#526472">${kk}</text><text x="${bx + 24 * MM}" y="${yy + rh / 2 + 3.5}" font-size="${i ? 9.5 : 10.5}"${i < 2 ? ' font-weight="700"' : ''} fill="#0f1d28">${xml(cut(v, 44))}</text>`; });
   h += `<text x="${ax}" y="${ay + 2 * MM}" font-size="14" font-weight="700" fill="#0f1d28">MẶT ĐỨNG HỆ THỐNG TƯỚI · TỈ LỆ 1:${N}</text>`;
@@ -325,6 +325,7 @@ async function png(el, W, H, scale) {
 
 /* ---------- Bảng khối lượng ---------- */
 function bomRows() {
+  if (window.TuoiBoq) return window.TuoiBoq.rows();
   const B = P().BOM; if (!B) return [];
   const order = ['Nguồn', 'Bơm', 'Thiết bị', 'Điều khiển', 'Ống', 'Phụ kiện', 'Béc', 'Điện', 'Vật tư phụ'];
   const ix = g => { const i = order.indexOf(g); return i < 0 ? 99 : i; };
