@@ -479,6 +479,6 @@ function drawBom() {
 const roS = new ResizeObserver(() => drawSchem()); roS.observe(schem);
 const roC = new ResizeObserver(() => { if (out) drawChart(); }); roC.observe(chart);
 document.addEventListener('lib:change', () => { renderInputs(); calc(); });
-window.TuoiQuick = { get state() { return state; }, get out() { return out; }, get bom() { return lastBom; } };
+window.TuoiQuick = { get state() { return state; }, load(s0) { if (!s0 || !Array.isArray(s0.branches) || !Array.isArray(s0.zones)) return false; clearTimeout(tSave); state = JSON.parse(JSON.stringify(s0)); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} curPreset = state._preset || ''; selZone = 0; markPresets(); renderInputs(); calc(); return true; }, get out() { return out; }, get bom() { return lastBom; } };
 markPresets(); renderInputs(); calc();
 }

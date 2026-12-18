@@ -253,6 +253,8 @@ window.TuoiCtl = {
   get model() { return T(); },
   get events() { this.ensure(); return EV; },
   refresh() { readPlan(); EV = schedule(); },
-  setModel(k) { st.model = k; st.follow = false; save(); }
+  setModel(k) { st.model = k; st.follow = false; save(); },
+  get state() { return st; },
+  load(s0) { if (!s0 || !s0.progs) return false; st = JSON.parse(JSON.stringify(s0)); save(); readPlan(); EV = schedule(); try { render(); } catch (e) {} return true; }
 };
 }

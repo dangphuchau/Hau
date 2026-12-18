@@ -42,6 +42,7 @@ npm test
 | `calc.js` | Thẻ “Bảng tính”: nguồn, bơm, điểm làm việc, đường nước tới béc (Q, v, Re, λ, h<sub>f</sub> từng đoạn), cân bằng năng lượng, độ đồng đều, thời gian tưới, cấp nước lên bồn. |
 | `boq.js` | Bảng khối lượng sửa được: tên, ĐVT, số lượng, đơn giá, ẩn dòng, thêm dòng tự do hoặc từ thư viện, hao hụt ống, nhân công, VAT; dùng cho xuất Excel/Word/CSV. |
 | `userlib.js` | Thư viện của người dùng: sửa, thêm, xóa, khôi phục, nhập/xuất JSON; lưu `localStorage`, áp thẳng vào thư viện chung. |
+| `project.js` | Quản lý dự án: nhiều dự án trong trình duyệt, tạo mới, mở, đổi tên, nhân bản, xóa, tự lưu, xuất/nhập tệp `.tuoi.json`. |
 | `print.js` | Hộp thoại in bản vẽ: chọn khổ, hướng, tỉ lệ, màu, nét, khung tên; xem trước vector; xuất SVG/PDF, in. |
 | `export.js` | Dựng tờ bản vẽ A4–A2 (khung tên, chú thích, nét in, màu/xám/đen trắng), xuất SVG, PDF, DOCX, XLSX, CSV, PNG. Excel và Word tự ghi theo chuẩn Office Open XML (đóng gói bằng JSZip). |
 | `fonts/` | Be Vietnam Pro (SIL OFL 1.1, xem `fonts/OFL.txt`) nhúng vào PDF để hiển thị tiếng Việt. |
@@ -75,6 +76,12 @@ npm test
 **Vùng tưới theo tầng.** Ô *Tầng và cao độ* của vùng: gắn vào tầng (mặt vùng = sàn tầng + *Cao hơn sàn tầng*) hoặc không gắn tầng và nhập thẳng cao độ. Đổi tầng, đổi cao độ, nâng hạ sàn tầng: béc, ống, thiết bị, cây trong vùng dời theo; ống nối ra ngoài vùng tự thêm đoạn ống đứng. Dời vùng thì đồ bên trong đi theo. Sửa hình vùng: vùng đã bố trí tự động sẽ được bố trí lại theo thông số đã lưu (*Bố trí lại ngay*, *Thôi tự bố trí lại*); vùng bố trí tay thì báo số béc nằm ngoài vùng mới.
 
 **Ký hiệu phụ kiện thật.** Co, tê, chữ thập, nối giảm, bịt, nối ren ngoài/trong, van, khởi thủy, yên ngựa vẽ theo hướng ống thật, đúng đường kính ngoài, màu vật liệu: PVC xám, PPR xanh lá, nối nhanh trắng, HDPE đen sọc xanh, LDPE đen, dây micro; ống có vệt sáng tạo khối. Ống đứng: chấm = đi lên, chéo = đi xuống. Trên 3D phụ kiện có thân, đầu nong, gờ.
+
+**Dự án.** Nút dự án ở góc trên bên phải (tên dự án và giờ lưu): tạo dự án mới (bản vẽ trống, nhà nhiều tầng dựng nhanh, hoặc từ mẫu), mở, đổi tên, nhân bản, lưu thành bản sao, xóa, tìm theo tên. Tự lưu sau mỗi thay đổi (bản vẽ, khối lượng, thiết lập in, bộ hẹn giờ, tính nhanh); Ctrl+S lưu ngay. Dự án nằm trong bộ nhớ trình duyệt; **Xuất tệp** `.tuoi.json` để chuyển máy hoặc gửi người khác, **Mở tệp dự án** để nạp lại (nhận cả JSON bản vẽ cũ).
+
+**Chia béc tự động trên ống.** Chọn một ống: danh sách đoạn (đánh số, tô cam trên bản vẽ) để chọn đoạn nào được chia béc, ống đứng tự bỏ qua; chọn nhiều ống để chia một lượt. Cách chia: khoảng cách cố định, theo % bán kính béc, số béc mỗi đoạn, tổng số béc (phân theo chiều dài), theo diện tích tưới mỗi béc (m², với bề rộng dải), theo cường độ tưới mm/h. Vị trí: trên ống, một bên trái/phải, hai bên so le, hai bên đối xứng (béc phun một bên tự quay nửa vòng ra ngoài). Cách đầu, cách cuối đoạn, chia đều trong đoạn, chia liên tục qua góc, xóa béc cũ dọc đoạn. Xem trước số béc, lưu lượng, cường độ trước khi bấm. Sửa ống (kéo đỉnh, kéo dài) thì béc tự chia lại; *Xóa béc đã chia* để bỏ.
+
+**Bố trí béc theo diện tích cho vùng.** Ngoài khoảng cách % R: theo diện tích mỗi béc, tổng số béc trong vùng (tìm khoảng cách lớn nhất vẫn đủ số béc), hoặc cường độ tưới mm/h; hiện diện tích vùng, khoảng cách quy ra, số béc, mm/h và cảnh báo khi cách xa hơn bán kính. Vùng tự bố trí lại theo cách chia đã chọn khi sửa hình.
 
 **Bảng tính.** Chọn một béc để xem đường nước từ nguồn tới béc: từng đoạn ống với Q, v, Re, λ, h<sub>f</sub>, tổn thất thiết bị, chênh cao, áp cuối đoạn (bấm dòng để chọn ống); ví dụ tính đầy đủ một đoạn; cân bằng năng lượng `P = H₀ − Σh_f − Σh_tb − Δz`; định luật béc; CU; thời gian tưới từng vùng. Mặc định là béc áp thấp nhất. Nút *Mở rộng bảng*, *In bảng tính*.
 

@@ -124,8 +124,8 @@ if (window.TuoiBuild) SAMPLES.tower = { name: 'Nhà phố 5 tầng, bơm tầng 
 let doc;
 try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && Array.isArray(d.pipes)) doc = d; } catch (e) {}
 if (!doc) doc = SAMPLES.garden.make();
-const areaMem = new Map();
-function norm(d) { areaMem.clear(); ['walls', 'areas', 'pipes', 'items', 'dims', 'notes', 'plants', 'levels'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.fits = d.fits || {}; return d; }
+const areaMem = new Map(), pipeMem = new Map();
+function norm(d) { areaMem.clear(); pipeMem.clear(); ['walls', 'areas', 'pipes', 'items', 'dims', 'notes', 'plants', 'levels'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.fits = d.fits || {}; return d; }
 norm(doc);
 const view = { s: 50, tx: 40, ty: 40 };
 let tool = 'select', sel = null, multi = [], draft = null, cursor = [0, 0], snapR = null, drag = null, shift = false, space = false, ctrl = false, lastOp = null, mv = null, pp0 = null, hoverX = null;
@@ -514,6 +514,12 @@ function render(ex) {
       const a = p.pts[i], b = p.pts[i + 1];
       if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3 && Math.abs((a[2] || 0) - (b[2] || 0)) > 1e-3) g += `<g ${px(a)}><circle r="7" fill="#fff" stroke="${pipeCol(p.type)}" stroke-width="2"/><path d="M0 ${b[2] > a[2] ? 4 : -4}V${b[2] > a[2] ? -4 : 4}M-3 ${b[2] > a[2] ? -1 : 1}L0 ${b[2] > a[2] ? -4 : 4}L3 ${b[2] > a[2] ? -1 : 1}" fill="none" stroke="${pipeCol(p.type)}" stroke-width="1.5"/>${opt.L.labels ? `<text x="9" y="4" class="t">${fm(a[2], 2)}→${fm(b[2], 2)} m</text>` : ''}</g>`;
     }
+    if (!ex && sel && sel.t === 'pipe' && sel.id === p.id && !multi.length && sideTab === 'prop') {
+      const on = new Set(segsOf(p));
+      for (const sg of segInfo(p)) { if (sg.riser) continue; const a = p.pts[sg.i], b = p.pts[sg.i + 1], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], y = on.has(sg.i);
+        if (y) g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff8a1f" stroke-opacity="0.45" stroke-width="${+(pw + 8).toFixed(1)}" stroke-linecap="round" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+        g += `<g ${px(m)} pointer-events="none"><circle r="8" fill="${y ? '#ff8a1f' : '#fff'}" stroke="#ff8a1f" stroke-width="1.5"/><text y="3.6" text-anchor="middle" font-size="10" font-weight="700" fill="${y ? '#fff' : '#c25a00'}">${sg.i + 1}</text></g>`; }
+    }
     if (opt.L.labels && s > 25 && vis('pipe', p)) {
       let bi = 0, bl = 0; for (let i = 0; i + 1 < p.pts.length; i++) { const l = Math.hypot(p.pts[i + 1][0] - p.pts[i][0], p.pts[i + 1][1] - p.pts[i][1]); if (l > bl) { bl = l; bi = i; } }
       if (bl * s > 160) {
@@ -647,6 +653,7 @@ function find(s) {
 let tCalc = 0, tSave = 0;
 function changed(noCalc) {
   const msg = syncAreas(); if (msg.length) toast(msg.join(' · '));
+  syncPipes();
   render(); renderSide();
   clearTimeout(tSave); tSave = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(doc)); } catch (e) {} }, 400);
   if (!noCalc) { clearTimeout(tCalc); tCalc = setTimeout(calc, 120); }
@@ -697,6 +704,7 @@ function multiHTML() {
   if (ems.length) h += S(`Đổi loại cho ${ems.length} béc`, 'm.em', '', [['', 'Giữ nguyên…'], ...emOpts().flatMap(g => g.o)], { w2: 1 }) + F('Cao độ béc', 'm.z', '', { u: 'm', ph: 'giữ nguyên' });
   if (pps.length) h += S(`Đổi loại cho ${pps.length} ống`, 'm.type', '', [['', 'Giữ nguyên…'], ...pipeOpts().flatMap(g => g.o)], { w2: 1 }) + F('Cao độ cả ống', 'm.zall', '', { u: 'm', ph: 'giữ nguyên' });
   if (pls.length) h += S(`Đổi loại cho ${pls.length} cây`, 'm.sp', '', [['', 'Giữ nguyên…'], ...plantOpts().flatMap(g => g.o)], { w2: 1 });
+  if (pps.length) h += dvHTML(pps.map(find).filter(Boolean));
   h += `</div><div class="btns">${pls.length ? '<button type="button" data-cmd="plantEmAll" class="pri">Đặt béc gợi ý cho các cây</button>' : ''}<button type="button" data-cmd="dup">Nhân bản nhóm</button><button type="button" data-cmd="del">Xóa ${L.length} đối tượng</button></div>`;
   return h;
 }
@@ -706,8 +714,17 @@ function autoHTML(o) {
   const emList = A.mode === 'rows' ? Object.entries(C.EMITTERS).filter(([, e]) => e.inline).map(([k, e]) => [k, e.name]) : A.mode === 'plants' ? Object.entries(C.EMITTERS).filter(([, e]) => ['drip', 'bubbler', 'mist', 'spray'].includes(e.pat)).map(([k, e]) => [k, e.name]) : Object.entries(C.EMITTERS).filter(([, e]) => ['spray', 'rotor', 'impact'].includes(e.pat) && e.r >= 0.8).map(([k, e]) => [k, `${e.name} · R ${fm(e.r, 1)} m`]);
   if (!emList.some(x => x[0] === A.em)) A.em = emList.length ? emList[0][0] : A.em;
   let h = `<h3 class="w2">Bố trí béc tự động</h3>` + S('Cách bố trí', 'au.mode', A.mode, LYMODES, { w2: 1 }) + (A.mode === 'plants' ? '' : S('Loại béc', 'au.em', A.em, emList, { w2: 1 }));
-  if (A.mode === 'rows') h += F('Hàng cách nhau', 'au.row', A.row, { u: 'm' }) + F('Lỗ nhỏ giọt cách', 'au.step', A.step, { u: 'm' });
-  else if (A.mode !== 'plants') h += F('Khoảng cách béc', 'au.k', A.k, { u: '% R' });
+  if (A.mode !== 'plants') {
+    const by = A.by || 'k', Ar = SH.areaOf(o), e = C.EMITTERS[A.em] || {};
+    h += S('Chia theo', 'au.by', by, [['k', A.mode === 'rows' ? 'Khoảng cách lỗ' : 'Khoảng cách (% bán kính)'], ['area', 'Diện tích tưới mỗi béc'], ['n', 'Tổng số béc trong vùng'], ['rate', 'Cường độ tưới (mm/h)']], { w2: 1 });
+    if (A.mode === 'rows') h += F('Hàng cách nhau', 'au.row', A.row, { u: 'm' }) + (by === 'k' ? F('Lỗ nhỏ giọt cách', 'au.step', A.step, { u: 'm' }) : '');
+    else if (by === 'k') h += F('Khoảng cách béc', 'au.k', A.k, { u: '% R' });
+    if (by === 'area') h += F('Diện tích mỗi béc', 'au.A', A.A == null ? '' : A.A, { u: 'm²', ph: A.mode === 'rows' ? '0,15' : '9' });
+    if (by === 'n') h += F('Tổng số béc', 'au.n', A.n == null ? '' : A.n, { u: 'béc' });
+    if (by === 'rate') h += F('Cường độ tưới', 'au.rate', A.rate == null ? '' : A.rate, { u: 'mm/h' });
+    const sp = autoSpacing(o, A, e);
+    h += `<p class="hint w2">Vùng ${fm(Ar, 2)} m²${sp.note ? ' · ' + sp.note : ''}.</p>`;
+  }
   h += S('Nối ống nhánh', 'au.pipe', A.pipe, [['', 'Không vẽ ống'], ...pipeOpts()[1].o.filter(([k]) => /^pe|^pvc2[17]/.test(k))]) + F('Ống chạy cao hơn mặt vùng', 'au.pz', A.pz, { u: 'm' });
   h += `<label class="c w2"><input type="checkbox" data-f="au.clear"${A.clear ? ' checked' : ''}> Xóa béc cũ trong vùng trước khi bố trí</label>`;
   h += `<div class="w2 btns"><button type="button" class="pri" data-cmd="autoEm">Bố trí béc</button></div>`;
@@ -727,8 +744,7 @@ function propHTML() {
     const L = o.pts.reduce((s, p, i) => i ? s + Math.hypot(p[0] - o.pts[i - 1][0], p[1] - o.pts[i - 1][1], (p[2] || 0) - (o.pts[i - 1][2] || 0)) : 0, 0);
     const P = C.PIPES[o.type];
     h += S('Loại ống', 'type', o.type, pipeOpts(), { w2: 1 }) + F('Nhãn', 'label', o.label || '', { type: 'text', w2: 1 }) + F('Cao độ cả ống', 'zall', o.pts[0][2], { u: 'm' }) + `<p class="hint w2">Dài ${fm(L, 2)} m · ngoài ${P.od} / trong ${P.id} mm · ${esc(P.join)}.</p>`;
-    h += `<h3 class="w2">Rải béc dọc ống</h3>` + S('Loại béc', 'ar.em', opt.em, emOpts(), { w2: 1 }) + F('Khoảng cách', 'ar.sp', opt.arSp || 0.5, { u: 'm' }) + F('Lệch ngang (0 = trên ống)', 'ar.off', opt.arOff == null ? 0.3 : opt.arOff, { u: 'm' }) + F('Cách đầu ống', 'ar.st', opt.arSt || 0.3, { u: 'm' }) + F('Béc cao hơn ống', 'ar.dz', opt.arDz == null ? '' : opt.arDz, { u: 'm', ph: 'theo béc' });
-    h += `<div class="w2 btns"><button type="button" data-cmd="array" class="pri">Rải béc</button><button type="button" data-cmd="reverse">Đảo chiều</button></div>`;
+    h += dvHTML([o]);
   } else if (sel.t === 'item') h += itemHTML(o);
   else if (sel.t === 'wall') h += F('Dày', 't', o.t, { u: 'm' }) + F('Cao', 'h', o.h, { u: 'm' }) + F('Cao độ chân tường', 'z', o.z == null ? 0 : o.z, { u: 'm' });
   else if (sel.t === 'plant') h += plantHTML(o);
@@ -1000,8 +1016,37 @@ function syncAreas() {
 }
 function syncMem() { for (const a of doc.areas) memArea(a); }
 
+// đổi cách chia theo diện tích / số béc / cường độ ra khoảng cách
+function autoSpacing(o, A, e) {
+  const by = A.by || 'k', Ar = SH.areaOf(o), q = +e.qn || 1, r = Math.max(0.5, e.r || 2);
+  if (A.mode === 'rows') {
+    const row = Math.max(0.1, +A.row || 0.4); let step = Math.max(0.1, +A.step || 0.3);
+    if (by === 'area' && +A.A > 0) step = +A.A / row;
+    if (by === 'rate' && +A.rate > 0) step = q / +A.rate / row;
+    if (by === 'n' && +A.n > 0) { const R = LY.rows(o, row); const Lt = R.rows.reduce((s0, x) => s0 + Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]), 0); step = Lt / +A.n; }
+    step = Math.max(0.1, step);
+    const n = Ar / (row * step);
+    return { step, note: `lỗ cách ${fm(step, 2)} m, khoảng ${fm(n, 0)} lỗ, ${fm(n * q / Math.max(Ar, 1e-9), 1)} mm/h` };
+  }
+  let k = +A.k || 100;
+  const sq = A.mode === 'square', fromA = a => (sq ? Math.sqrt(a) : Math.sqrt(2 * a / Math.sqrt(3))) / r * 100;
+  if (by === 'area' && +A.A > 0) k = fromA(+A.A);
+  if (by === 'rate' && +A.rate > 0) k = fromA(q / +A.rate);
+  if (by === 'n' && +A.n > 0) {
+    // tìm khoảng cách cho số béc gần nhất với số yêu cầu
+    // khoảng cách lớn nhất mà số béc vẫn ≥ số yêu cầu (không để chỗ khô vì thiếu béc)
+    let lo = 15, hi = 400, best = 15;
+    for (let it = 0; it < 24; it++) { const m = (lo + hi) / 2; if (layN(o, r, m, A) >= A.n) { best = m; lo = m; } else hi = m; }
+    k = best;
+  }
+  k = Math.max(15, Math.min(400, k));
+  const n = layN(o, r, k, A);
+  return { k, note: `${by === 'k' ? '' : `khoảng cách ${fm(r * k / 100, 2)} m (${fm(k, 0)}% R) · `}${n} béc, ${fm(n * q / Math.max(Ar, 1e-9), 1)} mm/h${k > 110 && A.mode !== 'edge' ? ' · <b>cách xa hơn bán kính: có chỗ không ướt</b>' : ''}` };
+}
+function layN(o, r, k, A) { const L = A.mode === 'edge' ? LY.spray(o, r, { k: k / 100 }).filter(p => p.kind !== 'field') : LY.spray(o, r, { k: k / 100, square: A.mode === 'square' }); return L.length; }
 function autoEmit(o, A0) {
-  const A = A0 || opt.auto, z = +o.z || 0, e = C.EMITTERS[A.em];
+  let A = A0 || opt.auto; const z = +o.z || 0, e = C.EMITTERS[A.em];
+  if (e && A.mode !== 'plants' && A.by && A.by !== 'k') { const sp = autoSpacing(o, A, e); A = Object.assign({}, A, A.mode === 'rows' ? { step: sp.step } : { k: sp.k }); }
   if (A.clear) doc.items = doc.items.filter(it => !(it.kind === 'emitter' && SH.inArea([it.x, it.y], o, it.z)));
   const pz = z + (+A.pz || 0) + 0.02;
   if (A.mode === 'plants') {
@@ -1032,6 +1077,131 @@ function autoEmit(o, A0) {
   const np = autoPipe(o, L.map(p => [p.x, p.y]), pz, A.pipe);
   const nc = L.filter(p => p.kind === 'corner').length, ne = L.filter(p => p.kind === 'edge').length, nf = L.length - nc - ne;
   return `Đã đặt ${L.length} ${e.name}: ${nc} góc, ${ne} mép, ${nf} giữa vùng (cách nhau ${fm(r * (+A.k || 100) / 100, 2)} m)${np ? ` · ${np} đoạn ống nhánh` : ''}`;
+}
+
+/* ---------- Chia béc tự động trên đoạn ống ---------- */
+const DV0 = { m: 'step', step: 0.5, k: 100, n: 5, A: 0.5, W: 0.6, rate: 10, side: 'on', off: 0.3, st: 0.3, en: 0.3, even: true, cont: true, dz: '', clear: true, live: true };
+const DVM = [['step', 'Khoảng cách cố định'], ['r', 'Theo bán kính béc (% R)'], ['n', 'Số béc trên mỗi đoạn'], ['total', 'Tổng số béc, chia theo chiều dài'], ['area', 'Theo diện tích tưới mỗi béc'], ['rate', 'Theo cường độ tưới (mm/h)']];
+const DVS = [['on', 'Trên ống (cắm thẳng)'], ['left', 'Một bên trái (theo chiều ống)'], ['right', 'Một bên phải'], ['zig', 'Hai bên so le'], ['pair', 'Hai bên đối xứng']];
+const dvOpt = () => (opt.dv = Object.assign({}, DV0, opt.dv || {}));
+function segInfo(p) { const out = []; for (let i = 0; i + 1 < p.pts.length; i++) { const a = p.pts[i], b = p.pts[i + 1], Lh = Math.hypot(b[0] - a[0], b[1] - a[1]); out.push({ i, Lh, riser: Lh < 0.01, z: ((+a[2] || 0) + (+b[2] || 0)) / 2 }); } return out; }
+const segDefault = p => segInfo(p).filter(s => !s.riser).map(s => s.i);
+function segsOf(p) { if (!opt.dvSeg) opt.dvSeg = {}; let L = opt.dvSeg[p.id]; if (!L) L = opt.dvSeg[p.id] = p.autoDv && p.autoDv.segs ? p.autoDv.segs.slice() : segDefault(p); return L.filter(i => i < p.pts.length - 1); }
+function dvSpacing(D, e) {
+  const q = +e.qn || 1;
+  if (D.m === 'r') return Math.max(0.05, (e.r || 0.5) * (+D.k || 100) / 100);
+  if (D.m === 'area') return Math.max(0.05, (+D.A || 0.5) / Math.max(0.05, +D.W || 0.6));
+  if (D.m === 'rate') return Math.max(0.05, q / Math.max(0.1, +D.rate || 10) / Math.max(0.05, +D.W || 0.6));
+  return Math.max(0.05, +D.step || 0.5);
+}
+// tính vị trí béc (chưa ghi vào bản vẽ)
+function dvPlan(p, D, segs, em, totalShare) {
+  const e = C.EMITTERS[em] || C.EMITTERS.pc4, S0 = segInfo(p), on = new Set(segs);
+  const chains = []; let cur = null;
+  for (const s of S0) { if (!on.has(s.i) || s.riser) { cur = null; continue; } if (!cur || !D.cont) { cur = [s.i]; chains.push(cur); } else cur.push(s.i); }
+  const out = [], sp = dvSpacing(D, e);
+  for (const ch of chains) {
+    const pts = [p.pts[ch[0]]].concat(ch.map(i => p.pts[i + 1])), segL = [];
+    let L = 0; for (let i = 0; i + 1 < pts.length; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); segL.push(l); L += l; }
+    if (L < 0.02) continue;
+    let st = Math.max(0, +D.st || 0), en = Math.max(0, +D.en || 0); if (st + en > L) { st = en = L / 2; }
+    const Le = L - st - en; let T = [];
+    const evenN = n => { n = Math.max(1, Math.round(n)); return n === 1 ? [st + Le / 2] : Array.from({ length: n }, (_, i) => st + i * Le / (n - 1)); };
+    if (D.m === 'n') T = evenN(+D.n || 1);
+    else if (D.m === 'total') T = evenN(totalShare ? totalShare(L) : 1);
+    else if (D.even) T = evenN(Le < 1e-6 ? 1 : Math.ceil(Le / sp - 1e-6) + 1);
+    else for (let t = st; t <= st + Le + 1e-9; t += sp) T.push(t);
+    T.forEach((t, j) => {
+      let acc = 0, k = 0; while (k < segL.length - 1 && acc + segL[k] < t) { acc += segL[k]; k++; }
+      const a = pts[k], b = pts[k + 1], l = segL[k] || 1e-9, u = Math.min(1, Math.max(0, (t - acc) / l));
+      const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, z = (+a[2] || 0) + ((+b[2] || 0) - (+a[2] || 0)) * u;
+      const off = e.inline ? 0 : Math.max(0, +D.off || 0);
+      const sides = e.inline || D.side === 'on' || !off ? [0] : D.side === 'left' ? [1] : D.side === 'right' ? [-1] : D.side === 'zig' ? [j % 2 ? -1 : 1] : [1, -1];
+      for (const sd of sides) out.push({ x: x - uy * off * sd, y: y + ux * off * sd, z, ux, uy, sd });
+    });
+  }
+  return { list: out, sp, chains: chains.length };
+}
+function dvApply(pipes, D, em, keepTagged) {
+  D = Object.assign({}, D); const e = C.EMITTERS[em] || C.EMITTERS.pc4;
+  const segMap = new Map(pipes.map(p => [p.id, segsOf(p)]));
+  // tổng số béc: chia theo chiều dài các đoạn được chọn
+  let Ltot = 0; for (const p of pipes) for (const s of segInfo(p)) if (segMap.get(p.id).includes(s.i) && !s.riser) Ltot += s.Lh;
+  let left = Math.max(1, +D.n || 1), Lleft = Ltot;
+  const share = L => { const n = Lleft > 1e-9 ? Math.max(1, Math.round(left * L / Lleft)) : 1; left -= n; Lleft -= L; return n; };
+  let n = 0, drop = 0;
+  for (const p of pipes) {
+    const segs = segMap.get(p.id);
+    const before = doc.items.length;
+    doc.items = doc.items.filter(it => !(it.kind === 'emitter' && it.dv === p.id));
+    if (D.clear && !keepTagged) {
+      const S0 = segInfo(p).filter(s => segs.includes(s.i)), lim = Math.max(+D.off || 0, 0) + 0.15;
+      doc.items = doc.items.filter(it => {
+        if (it.kind !== 'emitter' || it.dv) return true;
+        for (const s of S0) { const a = p.pts[s.i], b = p.pts[s.i + 1]; if (Math.abs((+it.z || 0) - s.z) > 1.2) continue; const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9; const t = Math.max(0, Math.min(1, ((it.x - a[0]) * dx + (it.y - a[1]) * dy) / L2)); if (Math.hypot(it.x - a[0] - dx * t, it.y - a[1] - dy * t) <= lim) return false; }
+        return true;
+      });
+    }
+    drop += before - doc.items.length;
+    const R = dvPlan(p, D, segs, em, share), dz = D.dz === '' || D.dz == null ? (e.h || 0) : +D.dz;
+    for (const q of R.list) {
+      const it = E(em, q.x, q.y, +(q.z + (e.inline ? 0 : dz)).toFixed(3), { dv: p.id });
+      // béc phun đặt một bên ống: quay nửa vòng ra phía ngoài
+      if (q.sd && e.arc && e.conn === 'thread' && (D.side === 'left' || D.side === 'right')) { it.arc = 180; it.rot = +(Math.atan2(q.uy, q.ux) * 180 / Math.PI + (q.sd > 0 ? 0 : 180)).toFixed(1); }
+      doc.items.push(it); n++;
+    }
+    p.autoDv = { D, em, segs: segs.slice(), n: p.pts.length };
+    pipeMem.set(p.id, JSON.stringify(p.pts));
+  }
+  return { n, drop, Ltot };
+}
+// sửa ống (dời đỉnh, kéo dài…) thì béc đã chia tự chia lại
+function syncPipes() {
+  for (const p of doc.pipes) {
+    if (!p.autoDv || p.autoDv.D.live === false) continue;
+    const k = JSON.stringify(p.pts), m = pipeMem.get(p.id);
+    if (m == null) { pipeMem.set(p.id, k); continue; }
+    if (m === k) continue;
+    if (p.autoDv.n !== p.pts.length) { p.autoDv.segs = segDefault(p); if (opt.dvSeg) delete opt.dvSeg[p.id]; }
+    if (opt.dvSeg) opt.dvSeg[p.id] = p.autoDv.segs.slice();
+    dvApply([p], p.autoDv.D, p.autoDv.em, true);
+  }
+  for (const id of pipeMem.keys()) if (!doc.pipes.some(p => p.id === id)) pipeMem.delete(id);
+}
+let tAu = 0;
+function auRefresh() { clearTimeout(tAu); tAu = setTimeout(() => { const o = find(sel); if (!o || sel.t !== 'area') return; const el = [...side.querySelectorAll('p.hint')].find(p => /^Vùng [\d,.]+ m²/.test(p.textContent)); if (!el) return; const sp = autoSpacing(o, opt.auto, C.EMITTERS[opt.auto.em] || {}); el.innerHTML = `Vùng ${fm(SH.areaOf(o), 2)} m²${sp.note ? ' · ' + sp.note : ''}.`; }, 150); }
+let tDv = 0;
+function dvRefresh() { clearTimeout(tDv); tDv = setTimeout(() => { const el = side.querySelector('.dvsum'); if (!el) return; const pipes = selList().filter(x => x.t === 'pipe').map(find).filter(Boolean); if (!pipes.length) return; const tmp = document.createElement('div'); tmp.innerHTML = dvHTML(pipes); const n = tmp.querySelector('.dvsum'); if (n) el.innerHTML = n.innerHTML; }, 120); }
+function dvHTML(pipes) {
+  const D = dvOpt(), e = C.EMITTERS[opt.em] || C.EMITTERS.pc4, one = pipes.length === 1 ? pipes[0] : null;
+  let h = `<h3 class="w2">Chia béc tự động trên ống</h3>`;
+  if (one) {
+    const segs = new Set(segsOf(one));
+    h += `<div class="w2 dvsegs"><div class="hint">Chọn đoạn ống cần chia béc (đoạn được chọn tô cam, đánh số trên bản vẽ):</div>` + segInfo(one).map(s => `<label class="c${s.riser ? ' mut' : ''}"><input type="checkbox" data-dvseg="${s.i}"${segs.has(s.i) ? ' checked' : ''}${s.riser ? ' disabled' : ''}> Đoạn ${s.i + 1}: ${s.riser ? 'ống đứng' : fm(s.Lh, 2) + ' m'}</label>`).join('') +
+      `<div class="btns"><button type="button" data-cmd="dvAll">Chọn hết</button><button type="button" data-cmd="dvNone">Bỏ hết</button><button type="button" data-cmd="dvInv">Đảo chọn</button></div></div>`;
+  } else h += `<p class="hint w2">Chia trên ${pipes.length} ống đang chọn (bỏ qua ống đứng). Chọn từng ống để chọn đoạn riêng.</p>`;
+  h += S('Loại béc', 'ar.em', opt.em, emOpts(), { w2: 1 }) + S('Cách chia', 'dv.m', D.m, DVM, { w2: 1 });
+  if (D.m === 'step') h += F('Khoảng cách béc', 'dv.step', D.step, { u: 'm' });
+  if (D.m === 'r') h += F('Khoảng cách', 'dv.k', D.k, { u: '% R' }) + `<p class="hint">R = ${fm(e.r || 0, 2)} m</p>`;
+  if (D.m === 'n') h += F('Số béc mỗi đoạn', 'dv.n', D.n, { u: 'béc' });
+  if (D.m === 'total') h += F('Tổng số béc', 'dv.n', D.n, { u: 'béc' });
+  if (D.m === 'area') h += F('Diện tích mỗi béc', 'dv.A', D.A, { u: 'm²' }) + F('Bề rộng dải tưới', 'dv.W', D.W, { u: 'm' });
+  if (D.m === 'rate') h += F('Cường độ tưới', 'dv.rate', D.rate, { u: 'mm/h' }) + F('Bề rộng dải tưới', 'dv.W', D.W, { u: 'm' });
+  h += S('Vị trí béc', 'dv.side', D.side, DVS, { w2: 1 }) + (D.side !== 'on' && !e.inline ? F('Lệch khỏi ống', 'dv.off', D.off, { u: 'm' }) : '');
+  h += F('Cách đầu đoạn', 'dv.st', D.st, { u: 'm' }) + F('Cách cuối đoạn', 'dv.en', D.en, { u: 'm' }) + F('Béc cao hơn ống', 'dv.dz', D.dz == null ? '' : D.dz, { u: 'm', ph: 'theo béc' });
+  h += `<label class="c w2"><input type="checkbox" data-f="dv.even"${D.even ? ' checked' : ''}> Chia đều trong đoạn (khoảng cách thực ≤ khoảng cách đặt)</label>`;
+  h += `<label class="c w2"><input type="checkbox" data-f="dv.cont"${D.cont ? ' checked' : ''}> Các đoạn liền nhau chia liên tục qua góc</label>`;
+  h += `<label class="c w2"><input type="checkbox" data-f="dv.clear"${D.clear ? ' checked' : ''}> Xóa béc cũ dọc các đoạn chọn</label>`;
+  h += `<label class="c w2"><input type="checkbox" data-f="dv.live"${D.live ? ' checked' : ''}> Sửa ống thì tự chia lại</label>`;
+  // xem trước kết quả
+  let n = 0, Lt = 0; const Lsh = []; for (const p of pipes) { const sg = segsOf(p); for (const s of segInfo(p)) if (sg.includes(s.i) && !s.riser) Lt += s.Lh; }
+  let left = Math.max(1, +D.n || 1), Ll = Lt; const share = L => { const k = Ll > 1e-9 ? Math.max(1, Math.round(left * L / Ll)) : 1; left -= k; Ll -= L; return k; };
+  for (const p of pipes) n += dvPlan(p, D, segsOf(p), opt.em, share).list.length;
+  const q = n * (+e.qn || 0), W = D.m === 'area' || D.m === 'rate' ? +D.W || 0.6 : null;
+  h += `<p class="hint w2 dvsum">→ <b>${n} ${esc(e.name)}</b> trên ${fm(Lt, 2)} m ống${n > 1 && Lt ? `, cách nhau khoảng ${fm(Lt / Math.max(1, n / (D.side === 'pair' && !e.inline ? 2 : 1) - 1), 2)} m` : ''} · tổng ${fm(q, 0)} L/h (${fm(q / 60, 1)} L/phút)${W && Lt ? ` · cường độ trên dải ${fm(W, 2)} m: <b>${fm(q / (Lt * W), 1)} mm/h</b>, ${fm(Lt * W / Math.max(1, n), 2)} m²/béc` : ''}.</p>`;
+  const tagged = pipes.reduce((s, p) => s + doc.items.filter(it => it.dv === p.id).length, 0);
+  h += `<div class="w2 btns"><button type="button" data-cmd="dvGo" class="pri">Chia béc</button>${tagged ? `<button type="button" data-cmd="dvDel">Xóa ${tagged} béc đã chia</button>` : ''}${one ? '<button type="button" data-cmd="reverse">Đảo chiều ống</button>' : ''}</div>`;
+  return h;
 }
 
 /* ---------- Sửa thuộc tính ---------- */
@@ -1080,6 +1250,18 @@ side.addEventListener('click', e => {
     const r = tagged(o, () => plantFill(o, B)); o.autoPl = B;
     toast(`Đã bố trí ${r.n} ${sp.name.split(/[(,–]/)[0].trim()} cách nhau ${fm(r.sps, 2)} m · sửa vùng thì cây tự bố trí lại`); changed();
   }
+  if (c.startsWith('dv')) {
+    const pipes = selList().filter(x => x.t === 'pipe').map(find).filter(Boolean);
+    if (!pipes.length) return;
+    if (!opt.dvSeg) opt.dvSeg = {};
+    if (c === 'dvAll' || c === 'dvNone' || c === 'dvInv') { const p = pipes[0], all = segDefault(p), cur = segsOf(p); opt.dvSeg[p.id] = c === 'dvAll' ? all : c === 'dvNone' ? [] : all.filter(i => !cur.includes(i)); renderSide(); render(); return; }
+    if (c === 'dvGo') {
+      if (!pipes.some(p => segsOf(p).length)) { toast('Chưa chọn đoạn ống nào'); return; }
+      snapshot(); const r = dvApply(pipes, dvOpt(), opt.em);
+      toast(`Đã chia ${r.n} béc trên ${fm(r.Ltot, 2)} m ống${r.drop ? `, bỏ ${r.drop} béc cũ` : ''}${dvOpt().live ? ' · sửa ống thì tự chia lại' : ''}`); changed(); return;
+    }
+    if (c === 'dvDel') { snapshot(); let k = 0; for (const p of pipes) { const n0 = doc.items.length; doc.items = doc.items.filter(it => it.dv !== p.id); k += n0 - doc.items.length; delete p.autoDv; } toast(`Đã xóa ${k} béc đã chia`); changed(); return; }
+  }
   if (c === 'array' && o) {
     snapshot();
     const e = C.EMITTERS[opt.em] || C.EMITTERS.pc4, off = opt.arOff == null ? 0.3 : +opt.arOff, dz = opt.arDz === '' || opt.arDz == null ? (e.h || 0) : +opt.arDz;
@@ -1093,9 +1275,11 @@ let lastSnapT = 0;
 side.addEventListener('input', e => {
   const xt = (window.TuoiSide || []).find(x => x.k === sideTab);
   if (xt && xt.input && xt.input(e)) return;
-  const el = e.target, f = el.dataset.f; if (!f) return;
+  const el = e.target, f = el.dataset.f; if (!f && el.dataset.dvseg == null) return;
   const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? null : parseFloat(el.value)) : el.value;
-  if (f.startsWith('au.')) { const k = f.slice(3); if (k === 'sp') opt.plant = v; else opt.auto[k] = v; if (el.tagName === 'SELECT') renderSide(); return; }
+  if (el.dataset.dvseg != null) { const p = find(sel); if (p) { const L = segsOf(p).filter(i => i !== +el.dataset.dvseg); if (el.checked) L.push(+el.dataset.dvseg); opt.dvSeg[p.id] = L.sort((a, b) => a - b); render(); dvRefresh(); } return; }
+  if (f && f.startsWith('dv.')) { const D = dvOpt(), k = f.slice(3); D[k] = el.type === 'number' && v == null ? '' : v; if (el.tagName === 'SELECT' || el.type === 'checkbox') renderSide(); else dvRefresh(); return; }
+  if (f.startsWith('au.')) { const k = f.slice(3); if (k === 'sp') opt.plant = v; else opt.auto[k] = v; if (el.tagName === 'SELECT') renderSide(); else if (['A', 'n', 'rate', 'k', 'row', 'step'].includes(k)) auRefresh(); return; }
   if (Date.now() - lastSnapT > 1200) { snapshot(); lastSnapT = Date.now(); }
   if (f.startsWith('m.')) {
     const k = f.slice(2); if (v === '' || v == null) return;
@@ -1110,7 +1294,7 @@ side.addEventListener('input', e => {
   }
   if (f.startsWith('doc.')) { doc[f.slice(4)] = v; changed(); return; }
   if (f === 'pem') { opt.pem = v; return; }
-  if (f.startsWith('ar.')) { const k = { 'ar.em': 'em', 'ar.sp': 'arSp', 'ar.off': 'arOff', 'ar.st': 'arSt', 'ar.dz': 'arDz' }[f]; opt[k] = v; if (k === 'em') $('#cadEm').value = v; return; }
+  if (f.startsWith('ar.')) { const k = { 'ar.em': 'em', 'ar.sp': 'arSp', 'ar.off': 'arOff', 'ar.st': 'arSt', 'ar.dz': 'arDz' }[f]; opt[k] = v; if (k === 'em') { $('#cadEm').value = v; dvRefresh(); } return; }
   const o = find(sel); if (!o) return;
   if (f === 'zall') { if (v != null) o.pts.forEach(p => { p[2] = v; }); }
   else if (sel.t === 'area' && (f === 'vx' || f === 'vy')) { if (v != null) { const p = SH.handles(o)[sel.vi]; if (p) { p[f === 'vx' ? 0 : 1] = v; SH.setHandle(o, sel.vi, p); } } }
@@ -1510,6 +1694,7 @@ document.querySelector('#tab-thiet-ke').addEventListener('change', e => {
   if (t.id === 'cadSnap') opt.snap = t.checked;
   if (t.id === 'cadOrtho') opt.ortho = t.checked;
   if (t.id === 'cadGrid') { opt.grid = +t.value; render(); }
+  if (t.id === 'cadSample' && SAMPLES[t.value] && window.TuoiProject) { const k = t.value; t.value = ''; window.TuoiProject.create('', k); return; }
   if (t.id === 'cadSample') { const s = SAMPLES[t.value]; if (s) { snapshot(); doc = norm(s.make()); sel = null; opt.zone = 'all'; opt.lvlId = ''; opt.base = 0; bar(); changed(); fit(); toast('Đã mở mẫu: ' + s.name); } t.value = ''; }
   if (t.dataset.layer) { opt.L[t.dataset.layer] = t.checked ? 1 : 0; render(); }
 });
@@ -1579,7 +1764,7 @@ document.addEventListener('keyup', e => { if (e.key === 'Shift') shift = false; 
 
 function toast(m) { const t = $('#toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
 
-$('#cadSample').innerHTML = '<option value="">Mở bản vẽ mẫu…</option>' + Object.entries(SAMPLES).map(([k, s]) => `<option value="${k}">${esc(s.name)}</option>`).join('');
+$('#cadSample').innerHTML = '<option value="">Dự án mới từ mẫu…</option>' + Object.entries(SAMPLES).map(([k, s]) => `<option value="${k}">${esc(s.name)}</option>`).join('');
 const roP = new ResizeObserver(() => { if (!svg.clientWidth) return; if (!roP.done) { roP.done = 1; fit(); } else render(); }); roP.observe(svg);
 bar(); calc();
 window.addEventListener('pagehide', () => { try { localStorage.setItem(KEY, JSON.stringify(doc)); } catch (e) {} });
@@ -1588,6 +1773,8 @@ window.TuoiPlan = { drawExport: V => render(V), bounds, pipeCol, pipeW, fitSVG, 
   get PW() { return PW; }, nid, levels, vis,
   edit(fn, o) { snapshot(); fn(doc); if (o && o.sel) sel = o.sel; changed(o && o.noCalc); },
   commit(noCalc) { changed(noCalc); },
+  loadDoc(d) { undoS.length = 0; redoS.length = 0; doc = norm(d); sel = null; multi = []; opt.lvlId = ''; opt.base = 0; opt.zone = 'all'; bar(); changed(); fit(); },
+  samples: () => Object.entries(SAMPLES).map(([k, s]) => ({ k, name: s.name })), makeSample: k => SAMPLES[k] ? SAMPLES[k].make() : null,
   setDoc(d, msg) { snapshot(); doc = norm(d); sel = null; opt.lvlId = ''; opt.base = 0; opt.zone = 'all'; bar(); changed(); fit(); if (msg) toast(msg); },
   plant: PLANT, select(t, id) { sel = t ? { t, id } : null; multi = []; toProp(); changed(true); }, toast,
   get sideTab() { return sideTab; }, set sideTab(k) { sideTab = k; renderSide(); },
