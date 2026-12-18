@@ -213,6 +213,10 @@
       g += `<path d="M${f(-w / 2)} ${f(-d / 2)}H${f(w / 2)}L${f(b)} 0H${f(a)}Z" fill="${c[0]}"/><path d="M${f(-w / 2)} ${f(d / 2)}H${f(w / 2)}L${f(b)} 0H${f(a)}Z" fill="${c[1]}"/><path d="M${f(-w / 2)} ${f(-d / 2)}L${f(a)} 0L${f(-w / 2)} ${f(d / 2)}Z" fill="${c[2]}"/><path d="M${f(w / 2)} ${f(-d / 2)}L${f(b)} 0L${f(w / 2)} ${f(d / 2)}Z" fill="${c[3]}"/>`;
       return g + `<path d="M${f(-w / 2)} ${f(-d / 2)}L${f(a)} 0L${f(-w / 2)} ${f(d / 2)}M${f(w / 2)} ${f(-d / 2)}L${f(b)} 0L${f(w / 2)} ${f(d / 2)}M${f(a)} 0H${f(b)}" stroke="#3a1a0e" stroke-width="${s * 2}" fill="none"/><rect x="${f(-w / 2)}" y="${f(-d / 2)}" width="${f(w)}" height="${f(d)}" fill="none" stroke="#3a1a0e" stroke-width="${s * 2}"/>`;
     },
+    shaft(o, w, d) {
+      const s = sw(w, d); let p = ''; for (let k = -w - d; k < w + d; k += 0.12) p += `M${f(k)} ${f(-d / 2)}l${f(d)} ${f(d)}`;
+      return `<clipPath id="shc-${o.id}"><rect x="${f(-w / 2)}" y="${f(-d / 2)}" width="${f(w)}" height="${f(d)}"/></clipPath><rect x="${f(-w / 2)}" y="${f(-d / 2)}" width="${f(w)}" height="${f(d)}" fill="#f3efe6"/><path d="${p}" stroke="#9c9486" stroke-width="${s * 0.8}" clip-path="url(#shc-${o.id})"/>` + `<path d="M${f(-w / 2)} ${f(-d / 2)}L${f(w / 2)} ${f(d / 2)}M${f(w / 2)} ${f(-d / 2)}L${f(-w / 2)} ${f(d / 2)}" stroke="#4a5660" stroke-width="${s * 1.2}"/>` + rr(-w / 2, -d / 2, w, d, 0, 'none', '#2b3a44', s * 2.4) + `<text x="0" y="${f(Math.min(w, d) * 0.12)}" font-size="${f(Math.min(w, d) * 0.3)}" text-anchor="middle" fill="#2b3a44" font-weight="700" stroke="#f3efe6" stroke-width="${f(Math.min(w, d) * 0.05)}" paint-order="stroke">HKT</text>`;
+    },
     flat(o, w, d) {
       const s = sw(w, d);
       return `<rect x="${f(-w / 2 + 0.5)}" y="${f(-d / 2 + 0.6)}" width="${f(w)}" height="${f(d)}" fill="#1b2a14" fill-opacity="0.22"/>` + rr(-w / 2, -d / 2, w, d, 0, '#c9c3b6', '#6f695e', s * 2) + rr(-w / 2 + 0.2, -d / 2 + 0.2, w - 0.4, d - 0.4, 0, '#dcd6ca') + `<circle cx="${f(w / 2 - 1)}" cy="${f(-d / 2 + 1)}" r="0.55" fill="#e9eef2" stroke="#7d8a94" stroke-width="${s}"/>` + rr(-w / 4, -0.6, 1.2, 1.2, 0, '#9cc7e0', '#5d7c8f', s);
@@ -345,6 +349,15 @@
       return g + `<path d="M${f(-w / 2 - ov)} ${f(-wh)}L0 ${f(-h)}L${f(w / 2 + ov)} ${f(-wh)}Z" fill="${v.c2 || '#a84a2c'}" stroke="#5a2414" stroke-width="${s}"/><path d="M0 ${f(-h)}V${f(-h - 0.25)}" stroke="#d4a017" stroke-width="0.05"/>`;
     },
     pergola(o, w, h, R) { let g = `<path d="M${f(-w / 2 + 0.1)} 0V${f(-h)}M${f(w / 2 - 0.1)} 0V${f(-h)}" stroke="#5b3b20" stroke-width="0.16"/>` + rr(-w / 2 - 0.25, -h, w + 0.5, 0.18, 0, '#8a5a30', '#5b3b20', sw(w, h)); for (let x = -w / 2; x <= w / 2 + 1e-6; x += 0.45) g += rr(x - 0.03, -h - 0.12, 0.06, 0.12, 0, '#a06b3c'); for (let i = 0; i < 3; i++) g += `<path d="${cloud(w * 0.12, 0.25, 7, R, -w / 2 + 0.1 + i * 0.12, -h + 0.25 + i * 0.5, 0.15)}" fill="#4f8a33" fill-opacity="0.85"/>`; return g; },
+    roof(o, w, h, R, v) {
+      const s = sw(w, h), c = (v.roof || ['#b5532f'])[0];
+      if (v.roofType === 'gable') return `<path d="M${f(-w / 2 - 0.4)} 0L0 ${f(-h)}L${f(w / 2 + 0.4)} 0Z" fill="${c}" stroke="#3a1a0e" stroke-width="${s * 1.5}"/><path d="M${f(-w / 2 - 0.4)} 0H${f(w / 2 + 0.4)}" stroke="#3a1a0e" stroke-width="${s * 3}"/>`;
+      const t = Math.min(w / 2, h * 1.2);
+      let g = `<path d="M${f(-w / 2 - 0.4)} 0L${f(-w / 2 + t)} ${f(-h)}H${f(w / 2 - t)}L${f(w / 2 + 0.4)} 0Z" fill="${c}" stroke="#3a1a0e" stroke-width="${s * 1.5}"/>`;
+      let p = ''; for (let y = 0.25; y < h; y += 0.25) { const k = y / h; p += `M${f(-w / 2 - 0.4 + (t + 0.4) * k)} ${f(-y)}H${f(w / 2 + 0.4 - (t + 0.4) * k)}`; }
+      return g + `<path d="${p}" stroke="#00000033" stroke-width="${s}"/><path d="M${f(-w / 2 - 0.5)} 0H${f(w / 2 + 0.5)}" stroke="#3a1a0e" stroke-width="${s * 3}"/>`;
+    },
+    shaft(o, w, h) { const s = sw(w, h); return `<rect x="${f(-w / 2)}" y="${f(-h)}" width="${f(w)}" height="${f(h)}" fill="#e9e4da" fill-opacity="0.35" stroke="#4a5660" stroke-width="${s * 1.4}" stroke-dasharray="${f(s * 8)} ${f(s * 5)}"/>`; },
     house(o, w, h, R, v) {
       const s = sw(w, h), fl = Math.max(1, Math.round((v.roofType === 'flat' ? h : h * 0.72) / 3.3)), wh = v.roofType === 'flat' ? h : Math.max(2.8, h - Math.min(w * 0.35, 2.4)), wall = v.wall || '#efe6d6';
       let g = rr(-w / 2, -wh, w, wh, 0, wall, '#8f8676', s * 1.5);
@@ -411,6 +424,9 @@
   add('townhouse', 'Nhà phố mái bằng', 'build', 'flat', 'house', 5, 15, 11, { roofType: 'flat' }, 'house');
   add('houseGable', 'Nhà mái ngói hai mái', 'build', 'gable', 'house', 10, 7, 6.5, { roofType: 'gable' }, 'house');
   add('villa', 'Biệt thự mái thái (4 mái)', 'build', 'hip', 'house', 12, 10, 8.5, { roofType: 'hip' }, 'house');
+  add('roofHip', 'Mái thái 4 mái (đặt lên tường)', 'build', 'hip', 'roof', 12, 10, 2.4, { roofType: 'hip' }, 'roof');
+  add('roofGable', 'Mái ngói 2 mái (đặt lên tường)', 'build', 'gable', 'roof', 10, 7, 2.2, { roofType: 'gable' }, 'roof');
+  add('shaft', 'Hộp kỹ thuật (gen ống đứng)', 'build', 'shaft', 'shaft', 0.6, 0.5, 3.3, {}, 'shaft');
   add('gazebo', 'Chòi nghỉ bát giác', 'build', 'gazebo', 'gazebo', 3.5, 3.5, 3.6, {}, 'gazebo');
   add('fence', 'Tường rào', 'build', 'fence', 'fence', 10, 0.2, 1.8, {}, 'fence');
   add('bridge', 'Cầu gỗ', 'build', 'bridge', 'bridge', 4, 1.4, 1, {}, 'bridge', true);
@@ -497,6 +513,13 @@
         else { const m = add(new T.ConeGeometry(1, 1, 4), hx((v.roof || ['#c0603a'])[0]), 0, wh + (h - wh) / 2, 0); m.rotation.y = Math.PI / 4; m.scale.set((w + 0.8) * 0.7071, h - wh, (d + 0.8) * 0.7071); }
         break;
       }
+      case 'roof': {
+        const c = hx((v.roof || ['#b5532f'])[0]);
+        if (v.roofType === 'gable') { const sh = new T.Shape([new T.Vector2(-d / 2 - 0.4, 0), new T.Vector2(d / 2 + 0.4, 0), new T.Vector2(0, h)]); const m = add(new T.ExtrudeGeometry(sh, { depth: w + 0.4, bevelEnabled: false }), c); m.rotation.y = Math.PI / 2; m.position.set(-w / 2 - 0.2, 0, 0); }
+        else { const m = add(new T.ConeGeometry(1, 1, 4), c, 0, h / 2, 0); m.rotation.y = Math.PI / 4; m.scale.set((w + 0.8) * 0.7071, h, (d + 0.8) * 0.7071); }
+        break;
+      }
+      case 'shaft': { box(w, h, d, new T.MeshStandardMaterial({ color: 0xd9d3c7, transparent: true, opacity: 0.32, roughness: 0.9, depthWrite: false }), 0, h / 2, 0); break; }
       case 'gazebo': { for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * 6.28; box(0.12, h * 0.6, 0.12, 0x7b4f2a, Math.cos(a) * (w / 2 - 0.1), h * 0.3, Math.sin(a) * (d / 2 - 0.1)); } add(new T.CylinderGeometry(w / 2, w / 2, 0.1, 8), 0xa06b3c, 0, 0.05, 0); add(new T.ConeGeometry(w / 2 + 0.3, h * 0.4, 8), hx(v.c2 || '#a84a2c'), 0, h * 0.8, 0); break; }
       case 'fence': { box(w, h, d, 0xd8cfbf, 0, h / 2, 0); const n = Math.max(1, Math.round(w / 2.5)); for (let i = 0; i <= n; i++) box(0.25, h + 0.1, d + 0.1, 0xa99e8b, -w / 2 + i * w / n, (h + 0.1) / 2, 0); break; }
       case 'bridge': { box(w, 0.1, d, 0xa8743f, 0, 0.35, 0); for (const z of [-1, 1]) box(w, 0.06, 0.06, 0x5b3b20, 0, 1.2, z * (d / 2 - 0.03)); for (let i = 0; i <= 4; i++) for (const z of [-1, 1]) box(0.06, 0.85, 0.06, 0x5b3b20, -w / 2 + i * w / 4, 0.8, z * (d / 2 - 0.03)); break; }

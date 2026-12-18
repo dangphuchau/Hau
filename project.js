@@ -58,13 +58,14 @@
   function create(name, tpl) {
     if (dirty) saveNow(true);
     let d = null;
-    if (tpl && tpl !== 'blank' && tpl !== 'wiz') d = P().makeSample(tpl);
+    if (tpl && !/^(blank|wiz|house)$/.test(tpl)) d = P().makeSample(tpl);
     d = d || { maxLink: 3 };
-    d.name = name || (tpl && tpl !== 'blank' && tpl !== 'wiz' ? d.name : '') || 'Dự án mới ' + fmtT(Date.now()).slice(6);
+    d.name = name || (tpl && !/^(blank|wiz|house)$/.test(tpl) ? d.name : '') || 'Dự án mới ' + fmtT(Date.now()).slice(6);
     delete d.print;
     const id = nid(); list.unshift({ id, name: d.name, created: Date.now(), updated: Date.now(), st: stats(d) });
     busy = true; try { cur = id; P().loadDoc(d); } finally { busy = false; }
     saveNow(true);
+    if (tpl === 'house') { const b = document.querySelector('[data-pcmd="house"]'); if (b) setTimeout(() => { b.click(); const m = document.querySelector('#hs_mode'); if (m) m.value = 'replace'; }, 50); }
     if (tpl === 'wiz') { const b = document.querySelector('[data-dcmd="wiz"]'); if (b) setTimeout(() => b.click(), 50); }
     toast('Đã tạo dự án “' + d.name + '”');
   }
@@ -138,7 +139,7 @@
         </section>
         <section><h4>Tạo dự án mới</h4>
           <label>Tên<input id="pjNewName" placeholder="VD: Sân vườn nhà anh Minh"></label>
-          <label>Bắt đầu từ<select id="pjTpl"><option value="blank">Bản vẽ trống</option><option value="wiz">Nhà nhiều tầng (dựng nhanh)…</option>${samples.map(s => `<option value="${s.k}">Mẫu: ${esc(s.name)}</option>`).join('')}</select></label>
+          <label>Bắt đầu từ<select id="pjTpl"><option value="blank">Bản vẽ trống</option><option value="house">Công trình: nhà phố, biệt thự, chung cư (dựng nhanh)…</option><option value="wiz">Hệ tưới nhà nhiều tầng (dựng nhanh)…</option>${samples.map(s => `<option value="${s.k}">Mẫu: ${esc(s.name)}</option>`).join('')}</select></label>
           <div class="btns"><button type="button" class="pri" data-pj="new">Tạo dự án</button><label class="filebtn"><input type="file" id="pjFile" accept=".json,application/json" hidden><span>Mở tệp dự án…</span></label></div>
         </section>
       </div>

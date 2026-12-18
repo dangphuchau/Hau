@@ -7,7 +7,7 @@ const fm = (v, d) => M.fmt(v, d == null ? 1 : d);
 const box = $('#v3'), msg = $('#v3msg');
 const SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 let T = null, loading = null, visible = false;
-let renderer, scene, camera, world, water, hud, prog, leg;
+let renderer, scene, camera, world, water, hud, prog, leg, sun;
 const cam = { th: -0.9, ph: 0.95, r: 14, tgt: [0, 0, 0] };
 const ui = { mode: 'all', play: true, speed: 60, place: '', plant: 'potM' };
 let selObj = [];
@@ -30,11 +30,12 @@ function load() {
 function init() {
   renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   box.appendChild(renderer.domElement);
   scene = new T.Scene(); scene.background = new T.Color(0xcfe3ef); scene.fog = new T.Fog(0xcfe3ef, 40, 120);
   camera = new T.PerspectiveCamera(50, 1, 0.05, 400);
   scene.add(new T.HemisphereLight(0xffffff, 0x6b7f5a, 0.85));
-  const sun = new T.DirectionalLight(0xffffff, 0.75); sun.position.set(8, 18, 6); scene.add(sun);
+  sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(8, 18, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; scene.add(sun); scene.add(sun.target);
   hud = document.createElement('div'); hud.className = 'hud'; box.appendChild(hud);
   prog = document.createElement('div'); prog.className = 'prog'; box.appendChild(prog);
   leg = document.createElement('div'); leg.className = 'v3leg'; leg.innerHTML = `Lượng nước đã tưới<div class="gr"></div><div style="display:flex;justify-content:space-between"><span>0</span><span>5</span><span>10+ mm</span></div>`; box.appendChild(leg);
@@ -151,7 +152,8 @@ function build() {
   const B = bounds(), pad = 2;
   const gx = B[0] - pad, gy = B[1] - pad, gw = B[2] - B[0] + 2 * pad, gh = B[3] - B[1] + 2 * pad;
   // đất
-  const ground = new T.Mesh(new T.PlaneGeometry(gw + 40, gh + 40), mat(0x8f9a78)); ground.rotation.x = -Math.PI / 2; ground.position.set(gx + gw / 2, -0.01, gy + gh / 2); ground.userData.deck = 0; world.add(ground); pick.push(ground);
+  const ground = new T.Mesh(new T.PlaneGeometry(gw + 40, gh + 40), mat(0x8f9a78)); ground.rotation.x = -Math.PI / 2; ground.position.set(gx + gw / 2, -0.01, gy + gh / 2); ground.userData.deck = 0; ground.receiveShadow = true; world.add(ground); pick.push(ground);
+  if (sun) { const cx = gx + gw / 2, cz = gy + gh / 2, R0 = Math.max(gw, gh) / 2 + 6, sc = sun.shadow.camera; sun.position.set(cx + 10, 30, cz + 8); sun.target.position.set(cx, 0, cz); sc.left = -R0; sc.right = R0; sc.top = R0; sc.bottom = -R0; sc.near = 1; sc.far = 90; sc.updateProjectionMatrix(); }
   // sàn các tầng: khung bao các tường, vùng, cây cùng tầng
   for (let i = 0; i < lv.length; i++) {
     const z = lv[i].z, hi = i + 1 < lv.length ? lv[i + 1].z - 0.3 : Infinity; if (z < floorY + 0.3) continue;
@@ -182,11 +184,49 @@ function build() {
   // cây đã bố trí trên mặt bằng
   for (const c of plan.plants || []) { const o = makePlant(c); o.userData.sel = { t: 'plant', id: c.id }; world.add(o); plantObj.set(c.id, o); selObj.push(o); }
   // tường
-  for (const w of plan.walls) for (let i = 0; i + 1 < w.pts.length; i++) {
-    const a = w.pts[i], b = w.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
-    const t = +w.t || 0.2, h = +w.h || 2.8, wz = w.z != null ? +w.z : floorY;
-    const m = new T.Mesh(new T.BoxGeometry(L + t, h, t), h < 1.6 ? new T.MeshStandardMaterial({ color: 0xf1ece4, transparent: true, opacity: 0.55 }) : mat(0xf1ece4));
-    m.position.set((a[0] + b[0]) / 2, wz + h / 2, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(m);
+  const MT = window.TuoiMat, wmCache = new Map();
+  const wallMat = (w) => { // vân vật liệu thật, lặp theo kích thước viên gạch / tấm ốp
+    const k = MT && MT.MATS[w.mat] ? w.mat : 'plaster', M0 = MT ? MT.get(k) : { c3: 0xf1ece4, rough: 0.8 };
+    if (w.col) { const ck = 'c' + w.col; if (!wmCache.has(ck)) wmCache.set(ck, new T.MeshStandardMaterial({ color: parseInt(w.col.slice(1), 16), roughness: 0.9 })); return wmCache.get(ck); }
+    if (M0.glass) { if (!wmCache.has('glass')) wmCache.set('glass', new T.MeshStandardMaterial({ color: M0.c3, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.38 })); return wmCache.get('glass'); }
+    const cv = MT && MT.canvas(k); if (!cv) return mat(M0.c3);
+    const key = k;
+    if (!wmCache.has(key)) { const tx = new T.CanvasTexture(cv.canvas); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(1 / cv.w, 1 / cv.h); if (T.SRGBColorSpace) tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; wmCache.set(key, new T.MeshStandardMaterial({ map: tx, color: 0xffffff, roughness: M0.rough, metalness: 0.02 })); }
+    return wmCache.get(key);
+  };
+  // UV theo mét (vân liên tục giữa các khối tường quanh ô cửa)
+  const uvM = (geo, l, hh, d, u0, v0) => { const uv = geo.attributes.uv, S = [[d, hh, 0], [d, hh, 0], [l, d, u0], [l, d, u0], [l, hh, u0], [l, hh, u0]]; for (let f = 0; f < 6; f++) for (let j = 0; j < 4; j++) { const n = f * 4 + j; uv.setXY(n, uv.getX(n) * S[f][0] + S[f][2], uv.getY(n) * S[f][1] + (f < 2 || f > 3 ? v0 : 0)); } uv.needsUpdate = true; };
+  const glassM = new T.MeshStandardMaterial({ color: 0x9fd0e6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.4 });
+  const frameM = new T.MeshStandardMaterial({ color: 0xf3f0ea, roughness: 0.5 }), doorM = new T.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.6 });
+  for (const w of plan.walls) {
+    const ops = MT ? MT.opsOf(w) : [], C0 = MT ? MT.cum(w.pts) : null;
+    for (let i = 0; i + 1 < w.pts.length; i++) {
+      const a = w.pts[i], b = w.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
+      const t = +w.t || 0.2, h = +w.h || 2.8, wz = w.z != null ? +w.z : floorY, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, ry = -Math.atan2(uy, ux);
+      const box = (s0, s1, z0, z1, m, tt, ext) => { // khối dọc đoạn tường từ s0..s1 (m), cao z0..z1
+        const l = s1 - s0 + (ext || 0); if (l < 1e-3 || z1 - z0 < 1e-3) return;
+        const geo = new T.BoxGeometry(l, z1 - z0, tt || t); uvM(geo, l, z1 - z0, tt || t, s0, z0);
+        const o = new T.Mesh(geo, m), c = (s0 + s1) / 2; o.castShadow = true; o.receiveShadow = true;
+        o.position.set(a[0] + ux * c, wz + (z0 + z1) / 2, a[1] + uy * c); o.rotation.y = ry; world.add(o); return o;
+      };
+      if (h < 1.6) { box(0, L, 0, h, new T.MeshStandardMaterial({ color: 0xf1ece4, transparent: true, opacity: 0.55 }), t, t); continue; }
+      const so = ops.filter(o => o.i === i).map(o => ({ o, a: o.a - C0[i], b: o.b - C0[i] }));
+      let s0 = -t / 2; const m = wallMat(w);
+      for (const q of so) {
+        box(s0, q.a, 0, h, m);
+        const sill = Math.max(0, Math.min(h, q.o.sill)), top = Math.min(h, sill + q.o.h);
+        box(q.a, q.b, 0, sill, m); box(q.a, q.b, top, h, m);
+        // khung + kính / cánh cửa
+        const wd = q.b - q.a, c = (q.a + q.b) / 2, hh = top - sill, add = (mm, l, hgt, d, zc, off) => { const o = new T.Mesh(new T.BoxGeometry(l, hgt, d), mm); o.position.set(a[0] + ux * (c + (off || 0)), wz + zc, a[1] + uy * (c + (off || 0))); o.rotation.y = ry; world.add(o); };
+        if (q.o.t !== 'gap') {
+          add(frameM, wd, 0.05, t * 0.6, top - 0.025); add(frameM, 0.05, hh, t * 0.6, sill + hh / 2, -wd / 2 + 0.025); add(frameM, 0.05, hh, t * 0.6, sill + hh / 2, wd / 2 - 0.025);
+          if (/^door/.test(q.o.t)) add(doorM, wd - 0.1, hh - 0.05, 0.04, sill + (hh - 0.05) / 2);
+          else { add(glassM, wd - 0.1, hh - 0.1, 0.012, sill + hh / 2); if (sill > 0.05) add(frameM, wd + 0.1, 0.04, t + 0.06, sill - 0.02); if (wd > 1.1) add(frameM, 0.04, hh, t * 0.5, sill + hh / 2); }
+        }
+        s0 = q.b;
+      }
+      box(s0, L + t / 2, 0, h, m);
+    }
   }
   // ống
   const hx = c => parseInt(String(c).slice(1), 16);
@@ -581,4 +621,16 @@ document.addEventListener('design:layout', () => setTimeout(vis3, 0));
 // đối tượng đang chọn trên mặt bằng: tô sáng trong 3D
 document.addEventListener('plan:render', () => { if (visible && T) highlight(); });
 document.addEventListener('plan:calc', () => { cache.clear(); if (visible && T) { if (sig() !== built) build(); else refreshSolve(true); } });
+// ảnh 4K của khung nhìn 3D hiện tại
+function shot(w, h) {
+  if (!renderer || !T) return Promise.reject(new Error('Mở khung nhìn 3D một lần trước khi xuất ảnh 3D'));
+  if (sig() !== built) build();
+  const el = renderer.domElement, ow = el.clientWidth || 800, oh = el.clientHeight || 500, pr = renderer.getPixelRatio(), oa = camera.aspect;
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  const url = el.toDataURL('image/png');
+  renderer.setPixelRatio(pr); renderer.setSize(ow, oh, false); el.style.width = ow + 'px'; el.style.height = oh + 'px'; camera.aspect = oa; camera.updateProjectionMatrix(); renderer.render(scene, camera);
+  return fetch(url).then(r => r.blob());
+}
+window.TuoiView3D = { shot, get ready() { return !!renderer; } };
 }

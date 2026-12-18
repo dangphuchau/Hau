@@ -127,6 +127,12 @@ const PLAN_STYLE = [
   ['.dim text', { 'font-size': '10.5', fill: '#0f1d28', halo: 1 }],
   ['.note text', { 'font-size': '11', 'font-style': 'italic', fill: '#526472', halo: 1 }],
   ['.fit.man path', { stroke: '#7d4fd8' }], ['.fit.man rect', { stroke: '#7d4fd8' }],
+  ['.opv', { fill: '#ffffff' }], ['.opw', { fill: '#e3f2fa', stroke: '#2b3a44', 'stroke-width': '0.9' }], ['.opg', { stroke: '#2b7fb0', 'stroke-width': '0.7', fill: 'none' }],
+  ['.opj', { stroke: '#2b3a44', 'stroke-width': '1.2', fill: 'none' }], ['.opl', { stroke: '#2b3a44', 'stroke-width': '1.1', fill: 'none' }], ['.opl2', { fill: '#ffffff', stroke: '#2b3a44', 'stroke-width': '0.9' }],
+  ['.opa', { fill: 'none', stroke: '#2b3a44', 'stroke-width': '0.7', 'stroke-dasharray': '4 3' }],
+  ['.wdim path', { stroke: '#526472', 'stroke-width': '0.7', fill: 'none' }], ['.wdim text', { 'font-size': '10', fill: '#0f1d28', halo: 1 }], ['.wdim.sub text', { 'font-size': '9', fill: '#526472' }],
+  ['.plen rect', { fill: '#ffffff', stroke: '#526472', 'stroke-width': '0.6' }], ['.plen text', { 'font-size': '9', fill: '#0f1d28', 'font-weight': '700' }],
+  ['.clamp', { stroke: '#4a5660', 'stroke-width': '1', fill: 'none' }], ['.pipe.hid', { 'stroke-dasharray': '6 3' }],
   ['.gh', { opacity: '0.18' }], ['.pw', { fill: 'none', 'stroke-width': '0.9', 'stroke-dasharray': '3 2' }], ['.pw.ok', { stroke: '#1e7fe0' }], ['.pw.no', { stroke: '#e0352b' }]
 ];
 const ELEV_STYLE = [
@@ -134,8 +140,8 @@ const ELEV_STYLE = [
   ['.slab', { fill: '#cfd6dc' }], ['.lvline', { stroke: '#8796a1', 'stroke-width': '0.8', 'stroke-dasharray': '8 5' }],
   ['.lvmark', { fill: 'none', stroke: '#0f1d28', 'stroke-width': '1' }], ['.lvt', { 'font-size': '11', 'font-weight': '700', fill: '#0f1d28' }],
   ['.lvz', { 'font-size': '10.5', fill: '#526472' }], ['.lvh', { 'font-size': '10.5', fill: '#526472' }],
-  ['.ewall', { fill: '#78848e', 'fill-opacity': '0.12', stroke: '#9aa7b2', 'stroke-width': '0.8' }], ['.ewall.rail', { fill: 'none', 'stroke-dasharray': '4 3' }],
-  ['.earea', { fill: '#1d7a38', 'fill-opacity': '0.55' }],
+  ['.ewall', { stroke: '#4a5660', 'stroke-width': '0.8' }], ['.ewall:not(.m)', { fill: '#78848e', 'fill-opacity': '0.12' }], ['.ewall.rail', { fill: 'none', 'stroke-dasharray': '4 3' }],
+  ['.earea', { fill: '#1d7a38', 'fill-opacity': '0.55' }], ['.eclamp', { fill: 'none', stroke: '#2b3a44', 'stroke-width': '1' }],
   ['.et', { 'font-size': '9.5', fill: '#0f1d28', halo: 1 }], ['.et.b', { 'font-weight': '700' }],
   ['.head', { stroke: '#3898ec', 'stroke-opacity': '0.55', 'stroke-width': '3.5' }], ['.headcap', { stroke: '#1e7fe0', 'stroke-width': '1.6' }],
   ['.headp', { stroke: '#1e7fe0', 'stroke-width': '1.6', 'stroke-dasharray': '5 3' }], ['.dimz', { stroke: '#0f1d28', 'stroke-width': '1', fill: 'none' }],
@@ -364,6 +370,7 @@ function planStyle(o) {
     ['.dim path', { 'stroke-width': pen('dim') }],
     ['.plant circle', { 'stroke-width': pen('plant') }],
     ['.wall', { stroke: o.mode === 'bw' ? '#2b2b2b' : '#4a5660' }],
+    ['.wdim path', { 'stroke-width': pen('dim') }], ['.wdim text', { 'font-size': (10 * f).toFixed(2) }], ['.wdim.sub text', { 'font-size': (9 * f).toFixed(2) }], ['.plen text', { 'font-size': (9 * f).toFixed(2) }],
     ['.t', { 'font-size': (9.5 * f).toFixed(2) }], ['.lbl text', { 'font-size': (11 * f).toFixed(2) }], ['.dim text', { 'font-size': (10.5 * f).toFixed(2) }], ['.note text', { 'font-size': (11 * f).toFixed(2) }]
   ]);
 }
@@ -462,6 +469,21 @@ async function png(el, W, H, scale) {
   const cv = document.createElement('canvas'); cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
   const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
   return new Promise(r => cv.toBlob(r, 'image/png'));
+}
+
+/* ---------- Ảnh 4K (3840×2160) ---------- */
+async function image4k(kind) {
+  const W = 1920, H = 1080, T = P();
+  if (kind === '3d') { if (!window.TuoiView3D || !window.TuoiView3D.ready) throw new Error('Mở khung nhìn 3D (nút 3D hoặc Mặt bằng + 3D) rồi xuất lại'); return window.TuoiView3D.shot(3840, 2160); }
+  let V, dwg;
+  if (kind === 'plan') { const [a, b, c, d] = T.bounds(), pad = 1, s = Math.min((W - 80) / (c - a + 2 * pad), (H - 110) / (d - b + 2 * pad)); V = { s, tx: W / 2 - (a + c) / 2 * s, ty: (H + 30) / 2 - (b + d) / 2 * s, W, H }; dwg = unvar(T.drawExport(V)); }
+  else { const [u0, z0, u1, z1] = window.TuoiElev.extent(), pu = 3, pz = 1.4, s = Math.min((W - 80) / (u1 - u0 + 2 * pu), (H - 110) / (z1 - z0 + 2 * pz)); V = { s, tx: W / 2 - (u0 + u1) / 2 * s, ty: (H + 30) / 2 + (z0 + z1) / 2 * s, W, H }; dwg = unvar(window.TuoiElev.svg(V)); }
+  const title = kind === 'plan' ? 'MẶT BẰNG BỐ TRÍ HỆ THỐNG TƯỚI' : 'MẶT ĐỨNG HỆ THỐNG TƯỚI' + (window.TuoiElev && window.TuoiElev.dirName ? ' (' + window.TuoiElev.dirName.toUpperCase() + ')' : '');
+  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}"><rect width="${W}" height="${H}" fill="#ffffff"/><g id="dwg">${dwg}</g><text x="40" y="44" font-size="22" font-weight="700" fill="#0f1d28">${xml(title)}</text><text x="40" y="68" font-size="13" fill="#526472">${xml(project())} · ${today()} · ảnh 3840×2160</text></svg>`);
+  const dg = el.querySelector('#dwg');
+  if (kind === 'plan') standalone(dg, PLAN_STYLE, 1 / V.s, false); else standalone(dg, ELEV_STYLE, 1, false);
+  standalone(el, [], 1, false);
+  return png(el, W, H, 2);
 }
 
 /* ---------- Bảng khối lượng ---------- */
@@ -684,6 +706,9 @@ const JOBS = {
   'elev-pdf': async () => save(`mat-dung-${slug(project())}.pdf`, await elevPdf()),
   'sch-svg': async () => save(`so-do-nguyen-ly-${slug(project())}.svg`, ser(schSheet(false).el)),
   'sch-pdf': async () => save(`so-do-nguyen-ly-${slug(project())}.pdf`, await schPdf()),
+  'plan-4k': async () => save(`mat-bang-4k-${slug(project())}.png`, await image4k('plan')),
+  'elev-4k': async () => save(`mat-dung-4k-${slug(project())}.png`, await image4k('elev')),
+  '3d-4k': async () => save(`phoi-canh-3d-4k-${slug(project())}.png`, await image4k('3d')),
   'sch-png': async () => { const s = schSheet(false); return save(`so-do-nguyen-ly-${slug(project())}.png`, await png(s.el, s.w, s.h, 2)); },
   'q-xlsx': async () => save('khoi-luong-tinh-nhanh.xlsx', await xlsx([bomSheet(quickRows(), 'BẢNG KHỐI LƯỢNG VẬT TƯ (TÍNH NHANH)')])),
   'q-csv': async () => save('khoi-luong-tinh-nhanh.csv', csv([['Vật tư', 'Số lượng', 'ĐVT', 'Đơn giá', 'Ghi chú']].concat(quickRows().map(r => [r.name, r.qty, r.unit, r.price, r.note]))))
@@ -702,5 +727,5 @@ document.addEventListener('input', e => { if (e.target.id === 'exName' && P()) P
 document.addEventListener('plan:calc', () => { const el = $('#exName'); if (el && document.activeElement !== el && P()) el.value = P().doc.name || ''; });
 
 dl();
-window.TuoiExport = { save, planSheet, elevSheet, buildSheet, sheetPdf, popt, sheetLayout, PAPERS, PEN0, PEN_NAMES, TB_NAMES, SHEET0, SCALES_ALL, slug, project, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
+window.TuoiExport = { image4k, save, planSheet, elevSheet, buildSheet, sheetPdf, popt, sheetLayout, PAPERS, PEN0, PEN_NAMES, TB_NAMES, SHEET0, SCALES_ALL, slug, project, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
 })();

@@ -43,6 +43,8 @@ npm test
 | `boq.js` | Bảng khối lượng sửa được: tên, ĐVT, số lượng, đơn giá, ẩn dòng, thêm dòng tự do hoặc từ thư viện, hao hụt ống, nhân công, VAT; dùng cho xuất Excel/Word/CSV. |
 | `userlib.js` | Thư viện của người dùng: sửa, thêm, xóa, khôi phục, nhập/xuất JSON; lưu `localStorage`, áp thẳng vào thư viện chung. |
 | `scene.js` | Thư viện minh họa cảnh quan: ký hiệu mặt bằng, mặt đứng, khối 3D theo kích thước thật. |
+| `materials.js` | Vật liệu tường (vữa trát, sơn, gạch đỏ, gạch block, bê tông, đá ốp, gạch men, gỗ, kính): hoa văn theo mét cho mặt bằng/mặt đứng, vân 3D; hình học ô cửa trên tường. |
+| `house.js` | Dựng nhanh công trình: nhà phố, biệt thự sân vườn, chung cư (tường, cửa, ban công, hộp kỹ thuật, mái, sân vườn, vùng tưới gợi ý). |
 | `sceneui.js` | Thẻ Cảnh quan: lọc, tìm, xem mặt bằng/mặt đứng, bấm đặt, kéo thả. |
 | `project.js` | Quản lý dự án: nhiều dự án trong trình duyệt, tạo mới, mở, đổi tên, nhân bản, xóa, tự lưu, xuất/nhập tệp `.tuoi.json`. |
 | `print.js` | Hộp thoại in bản vẽ: chọn khổ, hướng, tỉ lệ, màu, nét, khung tên; xem trước vector; xuất SVG/PDF, in. |
@@ -86,6 +88,18 @@ npm test
 **Bố trí béc theo diện tích cho vùng.** Ngoài khoảng cách % R: theo diện tích mỗi béc, tổng số béc trong vùng (tìm khoảng cách lớn nhất vẫn đủ số béc), hoặc cường độ tưới mm/h; hiện diện tích vùng, khoảng cách quy ra, số béc, mm/h và cảnh báo khi cách xa hơn bán kính. Vùng tự bố trí lại theo cách chia đã chọn khi sửa hình.
 
 **Minh họa cảnh quan.** Thẻ *Cảnh quan* bên phải là thư viện 49 mẫu chia nhóm: cây xanh (bóng mát, phượng, bằng lăng, hoàng yến, cây ăn trái, dừa, cau, cọ, tùng, bụi hoa, cây cắt tỉa, hàng rào cây, chậu lớn), sân vườn (bồn hoa, thảm cỏ, lối đá bước, sàn gỗ, sân lát gạch, hồ cá Koi, đài phun, đá cảnh, đèn, bàn ghế, dù, pergola, hồ bơi), nhà và công trình (nhà phố mái bằng, nhà hai mái, biệt thự mái thái, chòi bát giác, tường rào, cầu gỗ), đô thị (đường nhựa, vỉa hè, đèn đường, ghế công viên, thùng rác), công viên (sân chơi, xích đu, cầu trượt, bập bênh, bàn picnic), người và xe. Mỗi mẫu có kích thước thật và ba hình thống nhất: mặt bằng nhìn từ trên (tán lá nhiều lớp, bóng đổ, mái ngói, xe, người), mặt đứng nhìn ngang (thân, tán, mái, cửa sổ; tự chọn mặt bên hay mặt đầu theo hướng xoay) và khối 3D. Bấm mẫu rồi nhấp lên mặt bằng hoặc mặt đứng để đặt, hoặc kéo thả mẫu vào bản vẽ; chọn để dời, xoay (⟲ ⟳ 15°), lật, đổi dáng, sửa dài/rộng/cao hoặc tỉ lệ, đổi mẫu, màu xe, khóa mặt nền (cỏ, sân, đường) để không chọn nhầm. Lớp *Cảnh quan* bật tắt được; minh họa có trong bản in, PDF, SVG; không tính nước.
+
+**Tường vật liệu thật, cửa đi, cửa sổ.** Tường có vật liệu (vữa trát xi măng, sơn nước, gạch đỏ, gạch block, bê tông, đá ốp, gạch men, gỗ, kính) vẽ bằng hoa văn theo kích thước thật (viên gạch 220×105×65, block 390×190…) trên mặt bằng, mặt đứng, bản in, và vân bề mặt trong 3D (có bóng đổ). Công cụ *Cửa* (phím I): nhấp lên tường để khoét cửa đi 1–2 cánh, cửa lùa, cửa sổ, ô trống; kéo ô cửa dọc tường bằng công cụ Chọn; sửa rộng, cao, bậu, bản lề, chiều mở trong bảng thuộc tính tường (*Rải cửa sổ đều* cho cả bức tường). Mặt đứng vẽ khung, kính, cánh gỗ, bậu cửa; 3D khoét lỗ thật.
+
+**Dựng công trình.** Nút *Dựng công trình…*: nhà phố, biệt thự sân vườn, chung cư theo mặt tiền, chiều sâu, số tầng, chiều cao tầng, vật liệu tường ngoài / tầng trệt / tường ngăn, ban công, mái (bằng, thái, ngói), sân trước, vỉa hè. Sinh tầng, tường, cửa, lan can, hộp kỹ thuật mỗi tầng, mái, sân vườn và các vùng tưới gợi ý (bồn cây ban công, sân cỏ, vườn sân thượng); đưa vào dự án mới, thay hoặc thêm vào bản vẽ hiện tại.
+
+**Cách lắp ống.** Bảng thuộc tính ống: đặt sàn, chôn âm (nét đứt), chạy chân tường, treo tường (ký hiệu kẹp ôm cách 0,8 m, quay về phía tường), treo trần (quang treo), đi trong hộp kỹ thuật (nét đứt; ống nằm trong khối *Hộp kỹ thuật* của thư viện cũng tự vẽ nét đứt). *Đặt lại cao độ theo cách lắp* tính theo sàn tầng của từng đỉnh nên ống đứng giữa các tầng giữ nguyên. *Ép sát mép tường*: đưa các đỉnh ống về mặt tường gần nhất (góc lấy giao của hai mặt tường), cách mặt tường theo ô *cách* của công cụ Ống.
+
+**Kích thước.** *📏 Chiều dài ống*: nhãn chiều dài từng đoạn (dấu * là đoạn có chênh cao, ↕ là ống đứng), tự cập nhật khi kéo đỉnh hoặc dời ống; bấm nhãn để gõ chiều dài mới, phần ống phía sau (cùng ống nối, béc tại đỉnh) dời theo. *Kích thước tường*: kích thước tổng từng cạnh tường ở mặt ngoài, khi phóng to hoặc chọn tường thì thêm chuỗi kích thước tường – cửa – tường; tường trùng nhau giữa các tầng chỉ ghi một lần. Kích thước vẽ bằng công cụ *Đo* bắt vào đỉnh ống, góc tường, béc, thiết bị, cây sẽ gắn vào đó và chạy theo khi kéo.
+
+**Dòng chảy.** *💧 Dòng chảy*: mỗi đoạn ống tô màu theo áp suất (đỏ = áp yếu, vàng, xanh lá, xanh dương = áp mạnh; thang 0–3,5 bar), vạch trắng chạy theo chiều nước với tốc độ tỉ lệ vận tốc, mũi tên chiều chảy; đánh dấu béc áp yếu nhất và mạnh nhất; chú giải ghi khoảng áp và vận tốc lớn nhất (cảnh báo khi > 1,5 m/s). Hiện trên cả mặt bằng và mặt đứng.
+
+**Ảnh 4K.** *Ảnh 4K mặt bằng*, *Ảnh 4K mặt đứng*, *Ảnh 4K 3D*: PNG 3840×2160 vẽ lại từ vector (chữ, nét, hoa văn vật liệu sắc nét) hoặc dựng lại khung 3D ở độ phân giải 4K.
 
 **Bảng tính.** Chọn một béc để xem đường nước từ nguồn tới béc: từng đoạn ống với Q, v, Re, λ, h<sub>f</sub>, tổn thất thiết bị, chênh cao, áp cuối đoạn (bấm dòng để chọn ống); ví dụ tính đầy đủ một đoạn; cân bằng năng lượng `P = H₀ − Σh_f − Σh_tb − Δz`; định luật béc; CU; thời gian tưới từng vùng. Mặc định là béc áp thấp nhất. Nút *Mở rộng bảng*, *In bảng tính*.
 
