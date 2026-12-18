@@ -137,6 +137,11 @@ dialog.pjdlg{width:min(980px,96vw)}.pjdlg h4{margin:12px 0 6px}.pjgrid{display:g
 .pjgrid label{display:flex;flex-direction:column;font-size:13px;gap:2px;margin:6px 0}.pjlist{max-height:44vh;margin-top:8px}.pjlist tr.me td{background:var(--card)}.pjact{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.pjact button{min-height:34px;padding:3px 9px;font-size:13px}
 .filebtn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:40px;font-size:14px;background:var(--field)}
 @media(max-width:700px){.pjgrid{grid-template-columns:1fr}.pjbtn{max-width:100%}}
+.dlib .dlbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}.dlib .dlbar input{flex:1;min-width:120px;min-height:36px}.dlib .chips{display:flex;flex-wrap:wrap;gap:4px}.dlib .chips button{min-height:32px;padding:3px 9px;font-size:13px}.dlib .chips button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0}.dcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;min-height:0;border:1px solid var(--line);border-radius:10px;background:var(--field);cursor:grab;font-size:12px;line-height:1.25;text-align:center}
+.dcard svg{background:#eef3e8;border-radius:8px}.dcard small{color:var(--mut);font-size:10.5px}.dcard:hover{border-color:var(--blue)}.dcard.on{outline:2px solid var(--acc);border-color:var(--acc)}.dlfoot{align-items:center}
+.dsel{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--acc);border-radius:10px;padding:6px;margin-bottom:6px}.dsel svg{background:#eef3e8;border-radius:6px;flex:none}.dsel .btns button{min-height:32px;padding:2px 8px;font-size:13px}
+.decoth{display:flex;gap:8px;align-items:center}.decoth svg{background:#eef3e8;border-radius:8px;flex:none}
 button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
 .xbar .pill{font-size:14px}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -497,7 +502,7 @@ table.mini td{padding:5px 6px;font-size:13px}
     </div>
     <div class="card" id="cadImp" hidden style="margin-top:12px"><label class="f"><span>Dán JSON bản vẽ</span><textarea id="cadImpTxt" spellcheck="false"></textarea></label><div class="btns"><button class="pri" type="button" data-pcmd="load">Nạp bản vẽ</button></div></div>
     <div class="layers" id="cadLayers">Lớp hiển thị:
-      <label><input type="checkbox" data-layer="grid" checked> Lưới</label><label><input type="checkbox" data-layer="walls" checked> Tường</label><label><input type="checkbox" data-layer="areas" checked> Vùng tưới</label><label><input type="checkbox" data-layer="cover" checked> Bán kính phun</label><label><input type="checkbox" data-layer="plants" checked> Cây</label><label><input type="checkbox" data-layer="pipes" checked> Ống</label><label><input type="checkbox" data-layer="links" checked> Dây nối béc</label><label><input type="checkbox" data-layer="fits" checked> Phụ kiện</label><label><input type="checkbox" data-layer="items" checked> Béc, thiết bị</label><label><input type="checkbox" data-layer="labels" checked> Chữ</label><label><input type="checkbox" data-layer="dims" checked> Kích thước</label>
+      <label><input type="checkbox" data-layer="grid" checked> Lưới</label><label><input type="checkbox" data-layer="deco" checked> Cảnh quan</label><label><input type="checkbox" data-layer="walls" checked> Tường</label><label><input type="checkbox" data-layer="areas" checked> Vùng tưới</label><label><input type="checkbox" data-layer="cover" checked> Bán kính phun</label><label><input type="checkbox" data-layer="plants" checked> Cây</label><label><input type="checkbox" data-layer="pipes" checked> Ống</label><label><input type="checkbox" data-layer="links" checked> Dây nối béc</label><label><input type="checkbox" data-layer="fits" checked> Phụ kiện</label><label><input type="checkbox" data-layer="items" checked> Béc, thiết bị</label><label><input type="checkbox" data-layer="labels" checked> Chữ</label><label><input type="checkbox" data-layer="dims" checked> Kích thước</label>
     </div>
     <section style="margin-top:22px" id="boqSec"><h2 class="sec">Bảng thống kê khối lượng</h2><p class="sub">Số lượng tự bóc từ bản vẽ (ống cộng hao hụt, phụ kiện đếm từ điểm nối). Sửa được tên, số lượng, đơn giá; thêm dòng cho vật tư không có trong thư viện. Ô đã sửa tô vàng, bấm ↺ để trở về số tự tính. Xuất Excel/CSV dùng đúng bảng này.</p><div id="boq"></div></section>
     <dialog class="edlg" id="elWiz"><h3>Dựng nhanh nhà nhiều tầng</h3><div id="elWizBody"></div><div class="btns"><button type="button" class="pri" data-ecmd="wizGo">Dựng bản vẽ</button><button type="button" data-ecmd="wizX">Hủy</button></div></dialog>
@@ -537,7 +542,9 @@ table.mini td{padding:5px 6px;font-size:13px}
 <script src="app.js"></script>
 <script src="quick.js"></script>
 <script src="design.js"></script>
+<script src="scene.js"></script>
 <script src="plan.js"></script>
+<script src="sceneui.js"></script>
 <script src="elevation.js"></script>
 <script src="calc.js"></script>
 <script src="boq.js"></script>

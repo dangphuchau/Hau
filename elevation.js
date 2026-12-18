@@ -50,6 +50,7 @@ function extent() {
   for (const w of d.walls) for (const v of w.pts) if (far(DEP(v[0], v[1]))) { U0.push(U(v[0], v[1])); Z0.push((+w.z || 0) + (+w.h || 2.8)); }
   for (const i of d.items) if (far(DEP(i.x, i.y))) { U0.push(U(i.x, i.y)); Z0.push(+i.z || 0); }
   for (const c of d.plants) if (far(DEP(c.x, c.y))) { U0.push(U(c.x, c.y)); Z0.push((+c.z || 0) + PL.top(c)); }
+  if (window.TuoiScene) for (const c of d.deco || []) if (far(DEP(c.x, c.y))) { for (const q of window.TuoiScene.corners(c)) U0.push(U(q[0], q[1])); Z0.push((+c.z || 0) + window.TuoiScene.dims(c).h); }
   for (const l of d.levels) Z0.push(l.z);
   if (!U0.length) U0.push(0, 6);
   return [Math.min(...U0), Math.min(...Z0), Math.max(...U0), Math.max(...Z0)];
@@ -182,6 +183,7 @@ function render(ex) {
   for (const w of d.walls) for (let i = 0; i + 1 < w.pts.length; i++) { const a = w.pts[i], b = w.pts[i + 1], dep = (DEP(a[0], a[1]) + DEP(b[0], b[1])) / 2; if (far(dep)) objs.push({ k: 'wall', o: w, a, b, dep }); }
   for (const a of d.areas) { const c = SH.labelPt(a), dep = DEP(c[0], c[1]); if (far(dep)) objs.push({ k: 'area', o: a, dep }); }
   for (const c of d.plants) { const dep = DEP(c.x, c.y); if (far(dep)) objs.push({ k: 'plant', o: c, dep }); }
+  if (window.TuoiScene) for (const c of d.deco || []) { const dep = DEP(c.x, c.y); if (far(dep)) objs.push({ k: 'deco', o: c, dep: dep + 0.003 * look }); }
   for (const p of d.pipes) { const dep = p.pts.reduce((m, v) => m + DEP(v[0], v[1]), 0) / p.pts.length; if (p.pts.some(v => far(DEP(v[0], v[1])))) objs.push({ k: 'pipe', o: p, dep: dep - 0.001 * look }); }
   for (const it of d.items) { const dep = DEP(it.x, it.y); if (far(dep)) objs.push({ k: 'item', o: it, dep: dep - 0.002 * look }); }
   const kk = o => o.dep * look;
@@ -201,6 +203,10 @@ function render(ex) {
       if (!pl.layers.areas) continue;
       const us = o.pts.map(p => U(p[0], p[1])), a = Math.min(...us), b = Math.max(...us), z = o.z != null ? +o.z : 0, th = Math.max(3, 0.06 * s);
       g += `<rect data-t="area" data-id="${o.id}" x="${X(a)}" y="${Y(z) - th}" width="${(b - a) * s}" height="${th}" class="earea${isSel('area', o.id) ? ' sel' : ''}" style="opacity:${fade(ob)}"><title>${esc(o.name || 'Vùng')}</title></rect>`;
+    } else if (ob.k === 'deco') {
+      if (pl.layers.deco === 0) continue;
+      const SC = window.TuoiScene, us = SC.corners(o).map(c => U(c[0], c[1])), dh = SC.dims(o).h, z0 = +o.z || 0, sl = isSel('deco', o.id);
+      g += `<g data-t="deco" data-id="${o.id}" class="edeco"${o.lock && !ex ? ' pointer-events="none"' : ''} style="opacity:${fade(ob)}">${SC.elev(o, X(U(o.x, o.y)), Y(z0), s, D().du)}${ex ? '' : `<rect x="${X(Math.min(...us))}" y="${Y(z0 + dh)}" width="${(Math.max(...us) - Math.min(...us)) * s}" height="${Math.max(2, dh * s)}" fill="transparent"${sl ? ' stroke="#d4541b" stroke-width="1.6" stroke-dasharray="6 4"' : ''}/>`}</g>`;
     } else if (ob.k === 'plant') {
       if (!pl.layers.plants) continue;
       g += `<g data-t="plant" data-id="${o.id}" class="eplant${isSel('plant', o.id) ? ' sel' : ''}">${plantSil(o, X(U(o.x, o.y)), Y(+o.z || 0), s)}</g>`;
@@ -396,6 +402,7 @@ svg.addEventListener('pointerdown', e => {
     pl.placeAt(tool, p, on ? { kind: 'trên ống', z: p[2] } : null, { abs: true, split: on });
     return;
   }
+  if (tool === 'deco') { const p = to3(sp, defDep()); pl.placeDeco(pl.opt.deco || 'treeShade', p[0], p[1], R3(floorBelow(p[2]))); return; }
   pl.toast('Công cụ này dùng trên khung mặt bằng; ở mặt đứng dùng Chọn, Dời, Kéo đẩy, Ống, Béc, Thiết bị, Cây');
 });
 svg.addEventListener('pointermove', e => {
@@ -440,6 +447,7 @@ svg.addEventListener('pointerup', e => {
     const inB = (u, z) => u >= u0 && u <= u1 && z >= z0 && z <= z1, d = pl.doc, L = [];
     for (const it of d.items) if (far(DEP(it.x, it.y)) && inB(U(it.x, it.y), +it.z || 0)) L.push({ t: 'item', id: it.id });
     for (const c of d.plants) if (far(DEP(c.x, c.y)) && inB(U(c.x, c.y), +c.z || 0)) L.push({ t: 'plant', id: c.id });
+    for (const c of d.deco || []) if (!c.lock && far(DEP(c.x, c.y)) && inB(U(c.x, c.y), +c.z || 0)) L.push({ t: 'deco', id: c.id });
     for (const p of d.pipes) { const q = p.pts.map(v => inB(U(v[0], v[1]), +v[2] || 0)); if (cross ? q.some(Boolean) : q.every(Boolean)) L.push({ t: 'pipe', id: p.id }); }
     pl.setSel(L, drag.add); if (L.length > 1) pl.toast(`Đã chọn ${L.length} đối tượng trên mặt đứng`);
     drag = null; return;
@@ -582,6 +590,8 @@ new ResizeObserver(() => { if (!svg.clientWidth) return; if (!inited) { inited =
 document.addEventListener('tab:show', () => setTimeout(show, 0));
 document.addEventListener('design:layout', () => setTimeout(() => { show(); if (P()) P().render(); }, 0));
 document.addEventListener('plan:calc', () => { if (visible()) render(); });
+svg.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('text/tuoi-deco')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+svg.addEventListener('drop', e => { const k = e.dataTransfer.getData('text/tuoi-deco'); if (!k) return; e.preventDefault(); const w = toW(e), sp = esnap(w), p = to3(sp, defDep()); P().placeDeco(k, p[0], p[1], R3(floorBelow(p[2]))); });
 document.addEventListener('plan:render', () => { if (visible()) queue(); });
 document.addEventListener('plan:hover', e => { hoverP = e.detail; if (visible()) queue(); });
 document.addEventListener('plan:tool', () => { draft = null; mv = null; pp = null; if (visible()) { render(); status(); } });

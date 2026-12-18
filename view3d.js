@@ -177,6 +177,8 @@ function build() {
     const m = new T.Mesh(new T.ShapeGeometry(sh), mat(/cỏ/i.test(a.plant || a.name) ? 0x6fae4f : 0x7a5a3a)); m.rotation.x = -Math.PI / 2; m.position.y = az + 0.006; m.userData.deck = az; world.add(m); pick.push(m);
     if (a.fill !== false && !(plan.plants || []).some(c => SH.inArea([c.x, c.y], a, c.z))) plants(a, az);
   }
+  // minh họa cảnh quan
+  if (window.TuoiScene) for (const o of plan.deco || []) { try { const m = window.TuoiScene.mesh(o, T, mat, cyl); m.userData.sel = { t: 'deco', id: o.id }; world.add(m); selObj.push(m); } catch (e) { console.warn(e); } }
   // cây đã bố trí trên mặt bằng
   for (const c of plan.plants || []) { const o = makePlant(c); o.userData.sel = { t: 'plant', id: c.id }; world.add(o); plantObj.set(c.id, o); selObj.push(o); }
   // tường
@@ -562,7 +564,7 @@ function frame(ts) {
   camera.lookAt(t[0], t[1], t[2]);
   renderer.render(scene, camera);
 }
-function sig() { const P = window.TuoiPlan; return P && P.doc ? JSON.stringify(P.doc).length + ':' + P.doc.items.length + ':' + P.doc.pipes.length : ''; }
+function sig() { const P = window.TuoiPlan; if (!P || !P.doc) return ''; const j = JSON.stringify(P.doc); let h = 5381; for (let i = 0; i < j.length; i++) h = (h * 33 + j.charCodeAt(i)) | 0; return j.length + ':' + h; }
 function show() {
   visible = true;
   if (!T) {
