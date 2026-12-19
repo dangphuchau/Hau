@@ -699,6 +699,7 @@ function render(ex) {
   const sel0 = sel, draft0 = draft, snap0 = snapR; if (ex) { sel = null; draft = null; snapR = null; }
   try {
   if (doc.dims.length) syncDims();
+  syncPlantZones();
   const x0 = -V.tx / s, y0 = -V.ty / s, x1 = (W - V.tx) / s, y1 = (H - V.ty) / s;
   const px = v => `transform="translate(${v[0]} ${v[1]}) scale(${k})"`;
   let g = `<g transform="matrix(${s} 0 0 ${s} ${V.tx} ${V.ty})">`;
@@ -733,6 +734,7 @@ function render(ex) {
     g += `<g data-t="plant" data-id="${c.id}" class="plant${isSel('plant', c.id) ? ' sel' : ''}${g0}"><circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${leaf}" fill-opacity="${sp.form === 'grass' ? 0.12 : 0.28}" stroke="${leaf}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`;
     if (sp.form === 'palm' || sp.form === 'tree') for (let k = 0; k < (sp.form === 'palm' ? 7 : 5); k++) { const t = k / (sp.form === 'palm' ? 7 : 5) * 6.283; g += `<path d="M${c.x} ${c.y}L${c.x + r * 0.92 * Math.cos(t)} ${c.y + r * 0.92 * Math.sin(t)}" stroke="${leaf}" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
     if (ring2 && !g0) g += `<circle cx="${c.x}" cy="${c.y}" r="${Math.max(0.05, +c.root || sp.root)}" class="${ring2}" vector-effect="non-scaling-stroke"/>`;
+    if (+c.pd > 0) g += `<circle cx="${c.x}" cy="${c.y}" r="${c.pd / 200}" class="potrim" fill="none" stroke="#b35a2e" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
     g += `<g ${px([c.x, c.y])}>${sp.pot ? `<rect x="-4" y="-4" width="8" height="8" rx="2" fill="#b35a2e" stroke="#fff" stroke-width="1"/>` : `<circle r="3" fill="#6b4a2b" stroke="#fff" stroke-width="1"/>`}${fl ? `<circle cx="4" cy="-4" r="2.4" fill="${fl}"/>` : ''}${opt.L.labels && !g0 && ((s >= 110 && r * s > 22) || isSel('plant', c.id)) ? `<text y="${Math.max(14, r * s + 11)}" text-anchor="middle" class="t">${esc(c.name || sp.name.split(/[(,–]/)[0].trim())}</text>` : ''}</g></g>`;
   }
   if (opt.L.cover && R && R.ok) for (const e of R.emitters) {
@@ -953,7 +955,7 @@ function multiHTML() {
   if (pps.length) h += S(`Đổi loại cho ${pps.length} ống`, 'm.type', '', [['', 'Giữ nguyên…'], ...pipeOpts().flatMap(g => g.o)], { w2: 1 }) + F('Cao độ cả ống', 'm.zall', '', { u: 'm', ph: 'giữ nguyên' });
   if (pls.length) h += S(`Đổi loại cho ${pls.length} cây`, 'm.sp', '', [['', 'Giữ nguyên…'], ...plantOpts().flatMap(g => g.o)], { w2: 1 });
   if (pps.length) h += dvHTML(pps.map(find).filter(Boolean));
-  h += `</div><div class="btns">${pls.length ? '<button type="button" data-cmd="plantEmAll" class="pri">Đặt béc gợi ý cho các cây</button>' : ''}<button type="button" data-cmd="dup">Nhân bản nhóm</button><button type="button" data-cmd="del">Xóa ${L.length} đối tượng</button></div>`;
+  h += `</div><div class="btns">${pls.length ? `<button type="button" data-cmd="plantEmAll" class="pri">Đặt béc gợi ý cho các cây</button><button type="button" data-cmd="plantZoneAll">Mỗi cây thành 1 vùng tưới</button>` : ''}<button type="button" data-cmd="dup">Nhân bản nhóm</button><button type="button" data-cmd="del">Xóa ${L.length} đối tượng</button></div>`;
   return h;
 }
 const LYMODES = [['spray', 'Béc phun: góc 90°, mép 180°, lòng 360°'], ['square', 'Béc phun lưới vuông'], ['edge', 'Béc phun chỉ dọc mép'], ['rows', 'Dây nhỏ giọt theo hàng'], ['plants', 'Theo từng cây trong vùng']];
@@ -1045,6 +1047,13 @@ function plantHTML(o) {
   let h = S('Loại cây', 'sp', o.sp, plantOpts(), { w2: 1 }) + F('Tên riêng', 'name', o.name || '', { type: 'text', w2: 1, ph: sp.name.split(/[(,–]/)[0].trim() });
   h += F('Đường kính tán', 'd', PL.val(o, 'd'), { u: 'm' }) + F('Cao', 'h', PL.val(o, 'h'), { u: 'm' }) + F('Vùng rễ cần tưới (bán kính)', 'root', PL.val(o, 'root'), { u: 'm' }) + F('Nước mỗi ngày', 'need', PL.val(o, 'need'), { u: 'L/ng' }) + F('Cao độ đặt (mặt sàn, mặt đất)', 'z', o.z || 0, { u: 'm' });
   if (sp.form === 'hanging') h += F('Treo cao trên sàn', 'hang', o.hang == null ? sp.hang || 2 : o.hang, { u: 'm' });
+  h += `<h3 class="w2">Chậu</h3>` + F('Đường kính miệng chậu', 'pd', o.pd || '', { u: 'cm', ph: sp.pot ? 'chọn cỡ' : 'trồng đất' }) + F('Cao chậu', 'ph', o.ph || '', { u: 'cm', ph: o.pd ? fm(o.pd * 0.9, 0) : '' });
+  h += `<div class="w2 chips potsz" role="group" aria-label="Cỡ chậu">${POT_SIZES.map(v => `<button type="button" data-cmd="potSize" data-v="${v}" aria-pressed="${+o.pd === v}">Ø${v}</button>`).join('')}</div>`;
+  if (o.pd) h += `<p class="hint w2">Chậu Ø${o.pd}×${o.ph || fm(o.pd * 0.9, 0)} cm ≈ ${fm(Math.PI * (o.pd / 200) ** 2 * ((+o.ph || o.pd * 0.9) / 100) * 850, 0)} L đất → tưới ≈ ${fm(PL.val(o, 'need'), 2)} L/ngày (sửa ô Nước mỗi ngày nếu khác).</p>`;
+  const za = o.zone && doc.areas.find(a => a.id === o.zone), zi = za && IRR && IRR.areas.find(x => x.id === za.id);
+  h += `<h3 class="w2">Vùng tưới theo cây</h3>`;
+  if (za) h += `<p class="hint w2">Cây này là <b>${esc(za.name)}</b>: tròn Ø${fm(potR(o) * 200, 0)} cm, ${fm(za.need, 1)} mm/ngày${zi ? ` · ${zi.n} béc${zi.minutes ? `, tưới ${fm(zi.minutes, 0)} phút/ngày` : ''}` : ''}. Dời cây hay đổi cỡ chậu thì vùng, béc đi theo.</p><div class="w2 btns"><button type="button" data-cmd="selZone">Chọn vùng</button><button type="button" data-cmd="plantUnzone">Bỏ liên kết vùng</button></div>`;
+  else h += `<p class="hint w2">Biến cây (chậu) thành một vùng tưới riêng theo kích thước chậu: tự tính nhu cầu, đặt béc gợi ý, có thời gian tưới riêng.</p><div class="w2 btns"><button type="button" data-cmd="plantZone" class="pri">Dùng cây làm vùng tưới</button></div>`;
   if (w) h += `<p class="hint w2 ${w.Lh > 0 ? '' : 'bad'}">${w.Lh > 0 ? `Nhận ${fm(w.Lh, 1)} L/h từ ${w.n} béc → đủ ${fm(w.need, 1)} L sau <b>${fm(w.minutes, 0)} phút</b>.` : 'Chưa có béc nào tưới tới vùng rễ cây này (hoặc khu đang tắt).'}</p>`;
   const sug = (sp.em || []).filter(k => C.EMITTERS[k]);
   h += `<p class="hint w2">Gợi ý: ${sug.map(k => esc(C.EMITTERS[k].name)).join('; ')}${sp.per > 1 ? ` · ${sp.per} béc mỗi cây` : ''}${sp.note ? ' · ' + esc(sp.note) : ''}.</p>`;
@@ -1150,6 +1159,53 @@ function renderBom() {
 
 /* ---------- Bố trí tự động ---------- */
 // béc gợi ý quanh một cây
+/* ---------- Cây chậu làm vùng tưới ----------
+   Vùng gắn cây (a.pl = id cây): hình tròn theo miệng chậu (hoặc vùng rễ), nhu cầu mm = L/ngày ÷ diện tích.
+   Dời cây → vùng, béc, ống trong vùng đi theo; đổi cỡ chậu → vùng co giãn, béc tự bố trí lại. */
+const POT_SIZES = [15, 20, 25, 30, 40, 50, 60, 80, 100];
+const potR = c => (+c.pd > 0 ? +c.pd / 200 : Math.max(0.08, PL.val(c, 'root')));
+const potNeedMM = (c, r) => +(PL.val(c, 'need') / (Math.PI * r * r)).toFixed(2);
+// lượng nước theo thể tích đất trong chậu (≈ 8 %/ngày mùa khô), tán và vùng rễ theo miệng chậu
+function potApply(c) {
+  const d = +c.pd / 100, hh = (+c.ph > 0 ? +c.ph : c.pd * 0.9) / 100;
+  if (!(d > 0)) return;
+  const V = Math.PI * d * d / 4 * hh * 1000 * 0.85;
+  c.root = +(d / 2 * 0.85).toFixed(3); c.need = +Math.max(0.05, V * 0.08).toFixed(2);
+  if (PL.val(c, 'd') < d * 1.1) c.d = +(d * 1.25).toFixed(2);
+}
+function plantZone(c, o) {
+  o = o || {};
+  if (c.zone && doc.areas.some(a => a.id === c.zone)) return doc.areas.find(a => a.id === c.zone);
+  const sp = PL.spec(c), r = potR(c), nm = c.name || sp.name.split(/[(,–]/)[0].trim(), base = /^Chậu/i.test(nm) ? '' : '– ' + nm;
+  const a = { id: nid('a'), name: (`Chậu${c.pd ? ' Ø' + c.pd : ''} ` + base).trim(), pl: c.id, plant: nm, need: potNeedMM(c, r), shape: { t: 'circle', c: [c.x, c.y], r: +r.toFixed(3) }, pts: [] };
+  SH.regen(a);
+  a.z = +c.z || 0; if (c.lv) { a.lv = c.lv; a.dz = +c.dz || 0; }
+  doc.areas.push(a); c.zone = a.id; memArea(a);
+  // đã có béc tưới gốc cây này thì giữ, chưa có thì đặt béc gợi ý (tự bố trí lại khi đổi cỡ chậu)
+  const has = doc.items.some(it => it.kind === 'emitter' && SH.inArea([it.x, it.y], a, it.z));
+  if (o.em !== false && !has) { a.autoPE = { pipe: '', pz: 0 }; tagged(a, () => plantEmFill(a, a.autoPE)); }
+  memArea(a);
+  return a;
+}
+function plantUnzone(c) { const a = doc.areas.find(x => x.id === c.zone); if (a) { delete a.pl; delete a.autoPE; } delete c.zone; }
+function syncPlantZones() {
+  for (const a of doc.areas) {
+    if (!a.pl) continue;
+    const c = doc.plants.find(x => x.id === a.pl);
+    if (!c || c.zone !== a.id) { delete a.pl; delete a.autoPE; continue; }
+    const sh = a.shape && a.shape.t === 'circle' ? a.shape : (a.shape = { t: 'circle', c: [c.x, c.y], r: potR(c) });
+    const dx = c.x - sh.c[0], dy = c.y - sh.c[1], dz = (+c.z || 0) - (+a.z || 0), r = +potR(c).toFixed(3), need = potNeedMM(c, r);
+    const mov = Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6 || Math.abs(dz) > 1e-6, rs = Math.abs(r - sh.r) > 1e-4;
+    if (!mov && !rs && a.need === need) continue;
+    const m = areaMem.get(a.id);
+    if (mov && m) moveContents(m, [dx, dy, dz], new Set(['plant:' + c.id]));
+    sh.c = [+c.x.toFixed(4), +c.y.toFixed(4)]; sh.r = r; a.z = +c.z || 0; a.need = need;
+    if (a.lv && c.lv !== a.lv) { delete a.lv; delete a.dz; }
+    SH.regen(a);
+    if (rs && a.autoPE) relayout(a);
+    memArea(a);
+  }
+}
 function plantEmitters(o, key) {
   const sp = PL.spec(o), k = key && C.EMITTERS[key] && (sp.em || []).includes(key) ? key : (sp.em || []).find(x => C.EMITTERS[x]) || 'pc4', e = C.EMITTERS[k];
   const n = Math.max(1, sp.per || 1), rr = Math.max(0.05, PL.val(o, 'root') * 0.6), list = [];
@@ -1201,7 +1257,7 @@ function plantFill(o, B) {
   return { n: pts.length, sps };
 }
 function plantEmFill(o, B) {
-  const pl = doc.plants.filter(p => SH.inArea([p.x, p.y], o, p.z));
+  const pl = o.pl ? doc.plants.filter(p => p.id === o.pl) : doc.plants.filter(p => SH.inArea([p.x, p.y], o, p.z));
   let n = 0; for (const p of pl) { const list = plantEmitters(p); doc.items.push(...list); n += list.length; }
   if (B.pipe) autoPipe(o, pl.map(p => [p.x, p.y + Math.min(0.25, PL.val(p, 'd') / 2)]), (+o.z || 0) + (+B.pz || 0) + 0.02, B.pipe);
   return n;
@@ -1490,6 +1546,11 @@ side.addEventListener('click', e => {
   }
   if (c === 'holeOn' && o) { opt.ashape = opt.ashape === 'rect' ? 'rect' : opt.ashape; opt.hole = true; const keep = sel; setTool('area'); sel = keep; toast('Vẽ hình lỗ khoét bên trong vùng (lối đi, hồ, gốc cây)'); render(); }
   if (c === 'delhole' && o) { snapshot(); o.holes.splice(+b.dataset.i, 1); changed(); }
+  if (c === 'potSize' && o && sel.t === 'plant') { snapshot(); o.pd = +b.dataset.v; delete o.ph; potApply(o); changed(); renderSide(); return; }
+  if (c === 'plantZone' && o && sel.t === 'plant') { snapshot(); const a = plantZone(o); toast(`Đã tạo ${a.name} · ${fm(a.need, 1)} mm/ngày`); changed(); return; }
+  if (c === 'plantZoneAll') { snapshot(); const L = selList().filter(x => x.t === 'plant').map(find).filter(Boolean); for (const p of L) plantZone(p); toast(`Đã tạo ${L.length} vùng tưới theo chậu`); changed(); return; }
+  if (c === 'plantUnzone' && o) { snapshot(); plantUnzone(o); toast('Đã bỏ liên kết: vùng giữ nguyên, không đi theo cây nữa'); changed(); return; }
+  if (c === 'selZone' && o && o.zone) { sel = { t: 'area', id: o.zone }; multi = []; toProp(); render(); renderSide(); return; }
   if (c === 'plantEm' && o) {
     snapshot(); const list = plantEmitters(o, opt.pem); doc.items.push(...list);
     toast(`Đã đặt ${list.length} ${(C.EMITTERS[list[0] && list[0].em] || {}).name || 'béc'}; nối vào ống gần nhất (≤ ${fm(doc.maxLink == null ? 3 : doc.maxLink, 1)} m)`); changed();
@@ -1609,6 +1670,7 @@ side.addEventListener('input', e => {
   }
   else if (sel.t === 'wall' && f === 'col') { o.col = v; }
   else if (sel.t === 'pipe' && (f === 'mount' || f === 'mountH')) { if (f === 'mount') { if (v) o.mount = v; else delete o.mount; delete o.mountH; } else o.mountH = v; mountApply(o); changed(); if (f === 'mount') renderSide(); return; }
+  else if (sel.t === 'plant' && (f === 'pd' || f === 'ph')) { if (v > 0) o[f] = v; else delete o[f]; if (o.pd) potApply(o); changed(); return; }
   else if (sel.t === 'plant' && f === 'sp') { const sp = PL.PLANTS[v]; o.sp = v; if (sp) Object.assign(o, { d: sp.d, h: sp.h, need: sp.need, root: sp.root }); delete o.hang; }
   else if (sel.t === 'area' && f === 'z' && v == null) delete o.z;
   else if (sel.t === 'area' && f === 'lv') { if (v) { o.lv = v; o.dz = 0; } else { delete o.lv; delete o.dz; } changed(); return; }
@@ -1808,7 +1870,7 @@ function decoHTML(o) {
 function placeAt(kind, p, sp, o) {
   o = o || {}; snapshot();
   const onPipe = sp && /ống/.test(sp.kind || '') && sp.z != null;
-  if (kind === 'plant') { const c = PLANT(opt.plant, p[0], p[1], p[2] != null ? p[2] : +opt.base || 0); doc.plants.push(c); sel = { t: 'plant', id: c.id }; multi = []; toProp(); changed(); return c; }
+  if (kind === 'plant') { const c = PLANT(opt.plant, p[0], p[1], p[2] != null ? p[2] : +opt.base || 0); if (+opt.pd > 0) { c.pd = +opt.pd; potApply(c); } doc.plants.push(c); if (opt.pzone) plantZone(c); sel = { t: 'plant', id: c.id }; multi = []; toProp(); changed(); return c; }
   if (kind === 'emitter') {
     const em = C.EMITTERS[opt.em] || {};
     const zb = p[2] != null && !o.abs ? p[2] : onPipe ? sp.z : opt.base;
@@ -1981,7 +2043,7 @@ function bar() {
   else if (tool === 'move') h = `<label class="c"><input type="checkbox" id="cadCopy"${opt.copy ? ' checked' : ''}> Nhân bản (hoặc giữ Ctrl)</label><label class="c"><input type="checkbox" id="cadFollow"${opt.follow ? ' checked' : ''}> Kéo theo ống, thiết bị nối</label><span class="hint">Nhấp điểm gốc → nhấp điểm đến (bắt điểm, theo trục X đỏ / Y xanh). Gõ khoảng cách rồi Enter; sau khi nhân bản gõ “x5” để rải 5 bản, “/5” để chia đều.</span>`;
   else if (tool === 'push') h = `<span class="hint">Kéo cạnh vùng tưới (đa giác, tròn, elip, dải) hoặc đoạn tường ra/vào. Thả chuột rồi gõ khoảng cách chính xác + Enter.</span>`;
   else if (tool === 'area') h = `<span class="chips" role="group" aria-label="Kiểu vẽ vùng">${ASHAPES.map(([k, t]) => `<button type="button" data-ashape="${k}" aria-pressed="${opt.ashape === k}">${t}</button>`).join('')}</span>` + (opt.ashape === 'strip' ? `<label>Rộng <input id="cadStripW" type="number" step="0.05" value="${opt.stripW}" style="width:70px"> m</label><label class="c"><input type="checkbox" id="cadStripS"${opt.stripSmooth ? ' checked' : ''}> Uốn cong</label>` : '') + `<label class="c" title="Chọn một vùng trước, hình vẽ tiếp theo sẽ khoét thành lỗ trong vùng đó"><input type="checkbox" id="cadHole"${opt.hole ? ' checked' : ''}> Khoét lỗ vào vùng đang chọn</label>`;
-  else if (tool === 'plant') h = `<label>Cây <select id="cadPlant">${plantOpts().map(g => `<optgroup label="${esc(g.g)}">${g.o.map(([k, t]) => `<option value="${k}"${k === opt.plant ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><span class="hint">${esc(plantHint(opt.plant))}</span>`;
+  else if (tool === 'plant') h = `<label>Cây <select id="cadPlant">${plantOpts().map(g => `<optgroup label="${esc(g.g)}">${g.o.map(([k, t]) => `<option value="${k}"${k === opt.plant ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Chậu <select id="cadPd"><option value="">Theo loại cây</option>${POT_SIZES.map(v => `<option value="${v}"${+opt.pd === v ? ' selected' : ''}>Ø${v} cm</option>`).join('')}</select></label><label class="c" title="Mỗi cây đặt xuống thành một vùng tưới riêng theo cỡ chậu, có béc gợi ý"><input type="checkbox" id="cadPZone"${opt.pzone ? ' checked' : ''}> Thành vùng tưới</label><span class="hint">${esc(plantHint(opt.plant))}</span>`;
   else if (tool === 'deco' && window.TuoiScene) { const SC = window.TuoiScene; h = `<label>Mẫu <select id="cadDeco">${SC.CATS.map(([c, n]) => `<optgroup label="${esc(n)}">${Object.values(SC.LIB).filter(x => x.cat === c).map(x => `<option value="${x.k}"${x.k === opt.deco ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Xoay <input id="cadDecoRot" type="number" step="15" value="${opt.decoRot || 0}" style="width:70px"> °</label><span class="hint">Nhấp để đặt; hoặc kéo mẫu từ thẻ <b>Cảnh quan</b> bên phải thả vào mặt bằng, mặt đứng. Chỉ để minh họa, không tính nước.</span>`; }
   else if (tool === 'open' && MT()) h = `<label>Loại <select id="cadOp">${Object.entries(MT().OPS).map(([k, t]) => `<option value="${k}"${k === (opt.opT || 'door') ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>Rộng <input id="cadOpW" type="number" step="0.05" value="${opt.opW || MT().OP0[opt.opT || 'door'].w}" style="width:70px"> m</label><span class="hint">Nhấp lên tường để khoét ô cửa (bắt theo bước 5 cm). Kéo ô cửa bằng công cụ Chọn để dời dọc tường; sửa cao, bậu cửa trong bảng thuộc tính.</span>`;
   else if (tool === 'wall' || tool === 'room') h = `<label>Vật liệu <select id="cadWM">${MT() ? MT().options().map(([k, t]) => `<option value="${k}"${k === (opt.wallMat || 'plaster') ? ' selected' : ''}>${t}</option>`).join('') : ''}</select></label><label>Dày <input id="cadWT" type="number" step="0.01" value="${opt.wallT}" style="width:70px"> m</label><label>Cao <input id="cadWH" type="number" step="0.1" value="${opt.wallH}" style="width:70px"> m</label>`;
@@ -2025,6 +2087,8 @@ document.querySelector('#tab-thiet-ke').addEventListener('change', e => {
   if (t.id === 'cadCopy') opt.copy = t.checked;
   if (t.id === 'cadFollow') opt.follow = t.checked;
   if (t.id === 'cadPlant') { opt.plant = t.value; bar(); }
+  if (t.id === 'cadPd') { opt.pd = +t.value || 0; }
+  if (t.id === 'cadPZone') { opt.pzone = t.checked; }
   if (t.id === 'cadStripW') opt.stripW = Math.max(0.05, +t.value || 0.6);
   if (t.id === 'cadStripS') opt.stripSmooth = t.checked;
   if (t.id === 'cadHole') { opt.hole = t.checked; status(); }

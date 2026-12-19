@@ -21,6 +21,7 @@
         ${sel('orient', [['land', 'Ngang'], ['port', 'Dọc']], o.orient, 'Hướng giấy')}
         ${sel('scale', scales, o.scale || 0, 'Tỉ lệ', 'Tự động: chọn tỉ lệ chuẩn lớn nhất mà hình vẫn vừa khung')}
         ${sel('mode', [['color', 'In màu'], ['gray', 'Thang xám'], ['bw', 'Đen trắng (nét đen)']], o.mode, 'Màu in')}
+        <label class="w2" title="Phông chữ cho toàn bộ chữ trên tờ in, PDF, SVG">Phông chữ<select data-p="ff" class="ffsel" style="font-family:${E.FONTS[o.ff][1]}">${Object.entries(E.FONTS).map(([k, f]) => `<option value="${k}" style="font-family:'${f[1]}'"${k === o.ff ? ' selected' : ''}>${f[0]}</option>`).join('')}</select></label>
         <label>Độ đậm nét <span class="prv" id="prPenV">${Math.round(o.pen * 100)}%</span><input type="range" min="0.6" max="1.6" step="0.05" data-p="pen" value="${o.pen}"></label>
         <label title="Chiều cao chữ ghi chú trên giấy in; tiêu đề, khung tên, chú thích tỉ lệ theo">Cỡ chữ in <span class="prv" id="prFontV">${mm(o.fmm)}${o.fmmAuto ? ' (theo khổ)' : ''}</span><input type="range" min="${E.FMM_MIN}" max="${E.FMM_MAX}" step="0.1" data-p="fmm" value="${o.fmm}"></label>
         <div class="prfs" role="group" aria-label="Cỡ chữ chuẩn"><span>Chữ chuẩn:</span>${[1, 1.8, 2.5, 3.5, 5].map(v => `<button type="button" data-pr="fmm" data-v="${v}" aria-pressed="${!o.fmmAuto && Math.abs(o.fmm - v) < 0.05}">${mm(v)}</button>`).join('')}<button type="button" data-pr="fmm" data-v="auto" aria-pressed="${o.fmmAuto}" title="A4: 2 mm · A3: 2,5 mm · A2: 3 mm">Theo khổ</button><input type="number" min="${E.FMM_MIN}" max="${E.FMM_MAX}" step="0.1" data-p="fmm" value="${o.fmm}" aria-label="Cỡ chữ (mm)"><em>mm</em></div>
@@ -54,6 +55,7 @@
     const k = e.target.dataset.p; if (!k) return;
     const st = store(), v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     if (k === 'kind') { kind = v; $('#prForm').innerHTML = form(); return preview(); }
+    if (k === 'ff') { st.ff = v; e.target.style.fontFamily = `'${X().FONTS[v][1]}'`; P().commit(true); document.fonts.load(`700 16px '${X().FONTS[v][1]}'`).then(preview, preview); return; }
     if (k.startsWith('tb.')) (st.tb = st.tb || {})[k.slice(3)] = v;
     else if (k.startsWith('s.')) { st.sheets = st.sheets || {}; (st.sheets[kind] = st.sheets[kind] || {})[k.slice(2)] = v; }
     else if (k.startsWith('pen.')) { const n = parseFloat(v); if (n > 0) (st.pens = st.pens || {})[k.slice(4)] = n; }
@@ -91,7 +93,7 @@
     if (a === 'penreset') { delete store().pens; P().commit(true); $('#prForm').innerHTML = form(); const det = $('#prForm details'); if (det) det.open = true; return preview(); }
     b.disabled = true; const t0 = b.textContent; b.textContent = 'Đang tạo…';
     try {
-      if (a === 'svg') E.save(name + '.svg', E.ser(E.buildSheet(kind, false).el));
+      if (a === 'svg') E.save(name + '.svg', await E.svgFont(E.buildSheet(kind, false).el, E.popt().ff));
       else if (a === 'pdf') E.save(name + '.pdf', await E.sheetPdf(kind));
       else if (a === 'print') printSheet();
     } catch (err) { console.error(err); P().toast('Không tạo được bản in: ' + err.message); }

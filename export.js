@@ -8,6 +8,22 @@ const xml = s => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const MM = 96 / 25.4, PW = 420 * MM, PH = 297 * MM;   // A3 ngang, đơn vị px 96 dpi
 const SCALES = [20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000];
 const FONT = "'Be Vietnam Pro', Arial, Helvetica, sans-serif", PDFFONT = 'BeVietnamPro';
+// phông bản vẽ: [tên hiển thị, họ phông CSS, tên tệp, hệ số bề rộng chữ so với Be Vietnam Pro]
+const FONTS = {
+  bvp: ['Be Vietnam Pro', 'Be Vietnam Pro', 'BeVietnamPro', 1],
+  inter: ['Inter', 'Inter', 'Inter', 1.02],
+  montserrat: ['Montserrat', 'Montserrat', 'Montserrat', 1.12],
+  manrope: ['Manrope', 'Manrope', 'Manrope', 1.03],
+  jakarta: ['Plus Jakarta Sans', 'Plus Jakarta Sans', 'PlusJakartaSans', 1.01],
+  lexend: ['Lexend', 'Lexend', 'Lexend', 1.1],
+  arimo: ['Arimo (thay Helvetica, Arial)', 'Arimo', 'Arimo', 0.94],
+  roboto: ['Roboto', 'Roboto', 'Roboto', 0.96],
+  tomorrow: ['Tomorrow (kiểu kỹ thuật số)', 'Tomorrow', 'Tomorrow', 1.08]
+};
+const ffKey = k => (FONTS[k] ? k : 'bvp');
+const ffCSS = k => `'${FONTS[ffKey(k)][1]}', 'Be Vietnam Pro', Arial, Helvetica, sans-serif`;
+const ffPDF = k => (ffKey(k) === 'bvp' ? PDFFONT : 'F' + FONTS[ffKey(k)][2]);
+let FW = 1;   // hệ số bề rộng của phông đang dựng tờ
 const PAL = { '--bg': '#ffffff', '--ink': '#0f1d28', '--mut': '#526472', '--line': '#d4dee5', '--card': '#f0f5f8', '--blue': '#0a62b5', '--leaf': '#1d7a38', '--acc': '#d4541b', '--warn': '#a3500a', '--bad': '#bf2219', '--field': '#ffffff', '--deep': '#083554' };
 const CDN = 'https://cdn.jsdelivr.net/npm/';
 const LIBS = {
@@ -52,10 +68,22 @@ const slug = s => String(s || 'he-thong-tuoi').normalize('NFD').replace(/[̀-ͯ]
 /* ---------- Phông chữ ---------- */
 const fontCache = {};
 function b64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
-async function font(w) {
-  if (fontCache[w]) return fontCache[w];
-  const r = await fetch(`fonts/BeVietnamPro-${w}.ttf`); if (!r.ok) throw new Error('Không đọc được phông chữ');
-  return fontCache[w] = b64(await r.arrayBuffer());
+async function font(w, file) {
+  const k = (file || 'BeVietnamPro') + '-' + w;
+  if (fontCache[k]) return fontCache[k];
+  const r = await fetch(`fonts/${k}.ttf`); if (!r.ok) throw new Error('Không đọc được phông chữ ' + k);
+  return fontCache[k] = b64(await r.arrayBuffer());
+}
+// @font-face nhúng (base64) cho ảnh PNG, tệp SVG tự chứa phông
+async function fontCSS(ffs) {
+  let css = '';
+  for (const k of [...new Set(['bvp'].concat(ffs || []).map(ffKey))]) { const [, fam, file] = FONTS[k]; for (const [w, n] of [[400, 'Regular'], [700, 'Bold']]) css += `@font-face{font-family:'${fam}';font-weight:${w};src:url(data:font/ttf;base64,${await font(n, file)})}`; }
+  return css;
+}
+async function svgFont(el, ff) {
+  const c = el.cloneNode(true);
+  try { const st = document.createElementNS('http://www.w3.org/2000/svg', 'style'); st.textContent = await fontCSS([ff]); c.insertBefore(st, c.firstChild); } catch (e) {}
+  return ser(c);
 }
 
 /* ---------- Thông tin công trình ---------- */
@@ -208,7 +236,7 @@ const fmmOf = o => { const d = FMM0[o.paper] || 2.5; let v = +o.fmm; if (!(v > 0
 function popt(over) {
   const d = P().doc, o = d.print || {};
   const r = Object.assign({ paper: 'A3', orient: 'land', scale: 0, mode: 'color', pen: 1, legend: true, params: true, font: 100 }, o, over || {});
-  r.fmm = fmmOf(r); r.fmmAuto = !(+o.fmm > 0) && !(over && +over.fmm > 0);
+  r.ff = ffKey(r.ff); r.fmm = fmmOf(r); r.fmmAuto = !(+o.fmm > 0) && !(over && +over.fmm > 0);
   r.pens = Object.assign({}, PEN0, o.pens || {});
   r.tb = Object.assign({ unit: '', owner: '', project: '', place: '', lead: '', drawn: '', check: '', date: '', rev: '', note: '' }, o.tb || {});
   if (!r.tb.project) r.tb.project = project();
@@ -262,7 +290,7 @@ function recolor(root, mode) {
   }
 }
 // bề rộng ước lượng của chuỗi (px) theo cỡ chữ: chữ hoa, đậm rộng hơn
-const tW = (t, fs, b) => { let n = 0; for (const ch of String(t || '')) n += ch === ' ' ? 0.28 : /[0-9]/.test(ch) ? 0.58 : ch !== ch.toLowerCase() ? 0.7 : /[.,:;·|il]/.test(ch) ? 0.3 : 0.56; return n * fs * (b ? 1.07 : 1); };
+const tW = (t, fs, b) => { let n = 0; for (const ch of String(t || '')) n += ch === ' ' ? 0.28 : /[0-9]/.test(ch) ? 0.58 : ch !== ch.toLowerCase() ? 0.7 : /[.,:;·|il]/.test(ch) ? 0.3 : 0.56; return n * fs * FW * (b ? 1.07 : 1); };
 function wrapT(t, maxW, fs, b) { const words = String(t || '').split(/\s+/), out = []; let cur = ''; for (const w0 of words) { const nx = cur ? cur + ' ' + w0 : w0; if (tW(nx, fs, b) > maxW && cur) { out.push(cur); cur = w0; } else cur = nx; } if (cur) out.push(cur); return out.length ? out : ['']; }
 // cỡ chữ vừa ô: không vượt cỡ chuẩn, thu nhỏ khi ô hẹp (bề rộng và chiều cao, px)
 const fitFs = (t, fs, maxW, maxH, b) => Math.max(fs * 0.45, Math.min(fs, maxH, t ? maxW / Math.max(1e-6, tW(t, 1, b)) : fs));
@@ -311,18 +339,27 @@ function titleBlock(x, y, w, h, f, o, sh, N) {
 }
 // xếp các khối chú thích theo cột trong khung (dọc: 1 cột; dải dưới: nhiều cột)
 function flow(box, blocks, f) {
-  const [x, y, w, h] = box, X = v => v * MM, pad = 3, nc = Math.max(1, Math.floor(w / (78 * f))), cw = (w - pad * 2) / nc;
-  let g = '', c = 0, cy = y + pad + 2;
+  const [x, y, w, h] = box, X = v => v * MM, pad = 3, nc = Math.max(1, Math.floor(w / (78 * f))), cw = (w - pad * 2) / nc, top = y + pad + 2, avail = h - pad * 2 - 2;
+  // chia khối vào cột, rồi dàn đều trong từng cột: giãn dòng tới 1,45 lần, phần dư chia vào khoảng trước các mục lớn
+  const cols = [[]]; let used = 0, more = false;
   for (const b of blocks) {
-    if (cy + b.h > y + h - pad) { c++; cy = y + pad + 2; if (c >= nc) { g += `<text x="${X(x + w - pad)}" y="${X(y + h - 1.5)}" text-anchor="end" font-size="${(7 * f).toFixed(2)}" fill="#526472">… (xem thêm trong hồ sơ)</text>`; break; } }
-    g += b.draw(x + pad + c * cw, cy, cw - 2);
-    cy += b.h;
+    if (used + b.h > avail) { if (cols.length >= nc) { more = true; break; } cols.push([]); used = 0; }
+    cols[cols.length - 1].push(b); used += b.h;
   }
+  let g = '';
+  cols.forEach((L, c) => {
+    const tot = L.reduce((s0, b) => s0 + b.h, 0); if (!tot) return;
+    const room = avail - (more && c === cols.length - 1 ? 6 * f : 0), sp = Math.min(1.45, Math.max(1, room / tot));
+    const heads = L.filter((b, i) => b.head && i > 0).length, gap = heads ? Math.min(10 * f, Math.max(0, room - tot * sp) / heads) : 0;
+    let cy = top;
+    L.forEach((b, i) => { if (b.head && i > 0) cy += gap; g += b.draw(x + pad + c * cw, cy, cw - 2); cy += b.h * sp; });
+  });
+  if (more) g += `<text x="${X(x + w - pad)}" y="${X(y + h - 1.5)}" text-anchor="end" font-size="${(7 * f).toFixed(2)}" fill="#526472">… (xem thêm trong hồ sơ)</text>`;
   return g;
 }
 function legendBlocks(kind, o, f, s) {
   const T = P(), X = v => v * MM, B = [], fs = 9 * f, rowH = 5.2 * f;
-  const head = t => B.push({ h: 6.5 * f, draw: (x, y) => `<text x="${X(x)}" y="${X(y + 4)}" font-size="${(10.5 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(t)}</text>` });
+  const head = t => B.push({ head: 1, h: 6.5 * f, draw: (x, y) => `<text x="${X(x)}" y="${X(y + 4)}" font-size="${(10.5 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(t)}</text>` });
   const ent = (sym, t, c) => B.push({ h: rowH, draw: (x, y, w) => `${sym(X(x), X(y + rowH / 2 - 0.3))}<text x="${X(x + 13 * f)}" y="${X(y + rowH / 2 + 1)}" font-size="${fs.toFixed(2)}" fill="${c || '#0f1d28'}">${xml(fitCut(t, X(w) - X(13 * f), fs))}</text>` });
   const penPx = t => { const p = C.PIPES[t] || C.PIPES.pe16; return X((p.group === 'micro' ? o.pens.micro : p.od >= 25 ? o.pens.main : o.pens.lat) * o.pen); };
   if (kind === 'plan') {
@@ -402,6 +439,7 @@ function penElev(root, o) {
 // một tờ bản vẽ: kind 'plan' | 'elev'
 function buildSheet(kind, pdf, over) {
   const o = popt(over), L = sheetLayout(o), f = L.f, X = v => v * MM, T = P(), sh = Object.assign({}, o.sheets[kind]);
+  FW = FONTS[o.ff][3];
   if (kind === 'elev' && window.TuoiElev && !/\(/.test(sh.title)) sh.title += ' (' + (window.TuoiElev.dirName || '').toUpperCase() + ')';
   const W = X(L.w), H = X(L.h), [dx, dy, dw, dh] = L.dwg, padIn = 5, titleH = 13 * f;
   const aw = dw - 2 * padIn, ah = dh - 2 * padIn - titleH;
@@ -437,7 +475,7 @@ function buildSheet(kind, pdf, over) {
     h += flow(L.col, legendBlocks(kind, o, f, s), f);
   }
   h += titleBlock(...L.tb, f, o, sh, N);
-  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" width="${L.w}mm" height="${L.h}mm" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" font-family="${pdf ? PDFFONT : FONT}">${h}</svg>`);
+  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" width="${L.w}mm" height="${L.h}mm" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" font-family="${pdf ? ffPDF(o.ff) : ffCSS(o.ff)}">${h}</svg>`);
   const dg = el.querySelector('#dwg');
   if (kind === 'plan') { penPlan(dg, o); standalone(dg, planStyle(o), 1 / s, pdf); }
   else { penElev(dg, o); standalone(dg, elevStyle(o), 1, pdf); }
@@ -449,7 +487,7 @@ function planSheet(pdf, over) { return buildSheet('plan', pdf, over); }
 function elevSheet(pdf, over) { return buildSheet('elev', pdf, over); }
 
 async function sheetPdf(kind, over) {
-  const e = buildSheet(kind, true, over), pdf = await pdfDoc(e.w, e.h);
+  const e = buildSheet(kind, true, over), pdf = await pdfDoc(e.w, e.h, e.o.ff);
   await drawSvg(pdf, e.el, 0, 0, e.w, e.h);
   return pdf.output('blob');
 }
@@ -466,7 +504,7 @@ function schSheet(pdf) {
   const [x0, y0, w, hh] = vb, top = 56;
   const inner = unvar(src.innerHTML);
   const title = `<rect x="${x0}" y="${y0 - top}" width="${w}" height="${hh + top}" fill="#ffffff"/><text x="${x0 + 40}" y="${y0 - top + 30}" font-size="20" font-weight="700" fill="#0f1d28">SƠ ĐỒ NGUYÊN LÝ HỆ THỐNG TƯỚI</text><text x="${x0 + 40}" y="${y0 - top + 48}" font-size="12" fill="#526472">${xml(project())} · ${today()}</text>`;
-  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0 - top} ${w} ${hh + top}" width="${w}" height="${hh + top}" font-family="${pdf ? PDFFONT : FONT}">${title}<g id="sch">${inner}</g></svg>`);
+  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0 - top} ${w} ${hh + top}" width="${w}" height="${hh + top}" font-family="${pdf ? ffPDF(popt().ff) : ffCSS(popt().ff)}">${title}<g id="sch">${inner}</g></svg>`);
   standalone(el.querySelector('#sch'), SCH_STYLE, 1, pdf);
   standalone(el, [], 1, pdf);
   return { el, w, h: hh + top };
@@ -475,7 +513,7 @@ function schSheet(pdf) {
 /* ---------- Ảnh PNG (cho Word, xem nhanh) ---------- */
 async function png(el, W, H, scale) {
   let css = '';
-  try { css = `@font-face{font-family:'Be Vietnam Pro';font-weight:400;src:url(data:font/ttf;base64,${await font('Regular')})}@font-face{font-family:'Be Vietnam Pro';font-weight:700;src:url(data:font/ttf;base64,${await font('Bold')})}`; } catch (e) {}
+  try { css = await fontCSS([popt().ff]); } catch (e) {}
   const c = el.cloneNode(true), st = document.createElementNS('http://www.w3.org/2000/svg', 'style'); st.textContent = css; c.insertBefore(st, c.firstChild);
   c.setAttribute('width', W); c.setAttribute('height', H);
   const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
@@ -493,7 +531,7 @@ async function image4k(kind) {
   if (kind === 'plan') { const [a, b, c, d] = T.bounds(), pad = 1, s = Math.min((W - 80) / (c - a + 2 * pad), (H - 110) / (d - b + 2 * pad)); V = { s, tx: W / 2 - (a + c) / 2 * s, ty: (H + 30) / 2 - (b + d) / 2 * s, W, H }; dwg = unvar(T.drawExport(V)); }
   else { const [u0, z0, u1, z1] = window.TuoiElev.extent(), pu = 3, pz = 1.4, s = Math.min((W - 80) / (u1 - u0 + 2 * pu), (H - 110) / (z1 - z0 + 2 * pz)); V = { s, tx: W / 2 - (u0 + u1) / 2 * s, ty: (H + 30) / 2 + (z0 + z1) / 2 * s, W, H }; dwg = unvar(window.TuoiElev.svg(V)); }
   const title = kind === 'plan' ? 'MẶT BẰNG BỐ TRÍ HỆ THỐNG TƯỚI' : 'MẶT ĐỨNG HỆ THỐNG TƯỚI' + (window.TuoiElev && window.TuoiElev.dirName ? ' (' + window.TuoiElev.dirName.toUpperCase() + ')' : '');
-  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}"><rect width="${W}" height="${H}" fill="#ffffff"/><g id="dwg">${dwg}</g><text x="40" y="44" font-size="22" font-weight="700" fill="#0f1d28">${xml(title)}</text><text x="40" y="68" font-size="13" fill="#526472">${xml(project())} · ${today()} · ảnh 3840×2160</text></svg>`);
+  const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${ffCSS(popt().ff)}"><rect width="${W}" height="${H}" fill="#ffffff"/><g id="dwg">${dwg}</g><text x="40" y="44" font-size="22" font-weight="700" fill="#0f1d28">${xml(title)}</text><text x="40" y="68" font-size="13" fill="#526472">${xml(project())} · ${today()} · ảnh 3840×2160</text></svg>`);
   const dg = el.querySelector('#dwg');
   if (kind === 'plan') standalone(dg, PLAN_STYLE, 1 / V.s, false); else standalone(dg, ELEV_STYLE, 1, false);
   standalone(el, [], 1, false);
@@ -655,12 +693,14 @@ async function docx() {
 }
 
 /* ---------- PDF ---------- */
-async function pdfDoc(w, h) {
+async function pdfDoc(w, h, ff) {
   await lib('pdf'); await Promise.all([lib('table'), lib('svg')]);
   w = w || 420; h = h || 297;
   const { jsPDF } = window.jspdf, pdf = new jsPDF({ orientation: w >= h ? 'landscape' : 'portrait', unit: 'mm', format: [w, h], compress: true });
   pdf.addFileToVFS('BeVietnamPro-Regular.ttf', await font('Regular')); pdf.addFont('BeVietnamPro-Regular.ttf', PDFFONT, 'normal');
   pdf.addFileToVFS('BeVietnamPro-Bold.ttf', await font('Bold')); pdf.addFont('BeVietnamPro-Bold.ttf', PDFFONT, 'bold');
+  ff = ffKey(ff || popt().ff);
+  if (ff !== 'bvp') { const nm = ffPDF(ff), file = FONTS[ff][2]; for (const [w0, st] of [['Regular', 'normal'], ['Bold', 'bold']]) { pdf.addFileToVFS(`${file}-${w0}.ttf`, await font(w0, file)); pdf.addFont(`${file}-${w0}.ttf`, nm, st); } }
   pdf.setFont(PDFFONT, 'normal');
   pdf.setProperties({ title: project(), subject: 'Hồ sơ hệ thống tưới tự động', creator: 'Công cụ tưới tự động' });
   return pdf;
@@ -672,11 +712,11 @@ async function drawSvg(pdf, el, x, y, w, h) {
   finally { box.remove(); }
 }
 function tablePage(pdf, title, head, body, opt = {}) {
-  pdf.addPage('a4', 'portrait'); pdf.setFont(PDFFONT, 'bold'); pdf.setFontSize(14); pdf.setTextColor(8, 53, 84); pdf.text(title, 14, 18);
-  pdf.setFont(PDFFONT, 'normal'); pdf.setFontSize(9); pdf.setTextColor(82, 100, 114); pdf.text(project() + ' · ' + today(), 14, 24);
+  pdf.addPage('a4', 'portrait'); pdf.setFont(ffPDF(popt().ff), 'bold'); pdf.setFontSize(14); pdf.setTextColor(8, 53, 84); pdf.text(title, 14, 18);
+  pdf.setFont(ffPDF(popt().ff), 'normal'); pdf.setFontSize(9); pdf.setTextColor(82, 100, 114); pdf.text(project() + ' · ' + today(), 14, 24);
   pdf.autoTable(Object.assign({ head: [head], body, startY: 29, theme: 'grid', margin: { left: 12, right: 12 },
-    styles: { font: PDFFONT, fontSize: 8.5, cellPadding: 1.6, lineColor: [183, 198, 209], textColor: [15, 29, 40] },
-    headStyles: { font: PDFFONT, fontStyle: 'bold', fillColor: [10, 98, 181], textColor: 255 }, alternateRowStyles: { fillColor: [244, 248, 251] } }, opt));
+    styles: { font: ffPDF(popt().ff), fontSize: 8.5, cellPadding: 1.6, lineColor: [183, 198, 209], textColor: [15, 29, 40] },
+    headStyles: { font: ffPDF(popt().ff), fontStyle: 'bold', fillColor: [10, 98, 181], textColor: 255 }, alternateRowStyles: { fillColor: [244, 248, 251] } }, opt));
 }
 const n0 = v => v === '' || v == null ? '' : fm(v, 0), n2 = v => v === '' || v == null ? '' : fm(v, v % 1 ? 2 : 0);
 async function fullPdf() {
@@ -692,15 +732,15 @@ async function fullPdf() {
     { columnStyles: { 0: { cellWidth: 9, halign: 'right' }, 1: { cellWidth: 20 }, 3: { cellWidth: 11 }, 4: { cellWidth: 12, halign: 'right' }, 5: { cellWidth: 20, halign: 'right' }, 6: { cellWidth: 24, halign: 'right' } } });
   let y = pdf.lastAutoTable.finalY + 10;
   const { IRR, doc } = P();
-  pdf.autoTable({ head: [['Thông số', 'Giá trị']], body: summary(), startY: y, theme: 'grid', margin: { left: 12, right: 12 }, styles: { font: PDFFONT, fontSize: 8.5, cellPadding: 1.6 }, headStyles: { font: PDFFONT, fontStyle: 'bold', fillColor: [10, 98, 181] }, columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } } });
+  pdf.autoTable({ head: [['Thông số', 'Giá trị']], body: summary(), startY: y, theme: 'grid', margin: { left: 12, right: 12 }, styles: { font: ffPDF(popt().ff), fontSize: 8.5, cellPadding: 1.6 }, headStyles: { font: ffPDF(popt().ff), fontStyle: 'bold', fillColor: [10, 98, 181] }, columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } } });
   tablePage(pdf, 'BÉC TƯỚI THEO LOẠI', ['Loại béc', 'Kiểu tưới', 'SL', 'Tổng L/h', 'Áp (bar)', 'Đủ áp'],
     emitterGroups().map(g => [g.sp.name, C.PATTERNS[g.sp.pat] || '', g.n, fm(g.q, 1), g.on ? `${fm(g.Pmin / BAR, 2)}–${fm(g.Pmax / BAR, 2)}` : '–', `${g.ok}/${g.on}`]));
   if (IRR && IRR.areas.length) {
     y = pdf.lastAutoTable.finalY + 10;
-    pdf.autoTable({ head: [['Vùng', 'Cây', 'Diện tích m²', 'Số béc', 'mm/h', 'Nhu cầu mm', 'Phút/ngày']], body: IRR.areas.map(a => [a.name, (doc.areas.find(x => x.id === a.id) || {}).plant || '', fm(a.A, 1), a.n, fm(a.rate, 1), fm(+a.need, 1), a.minutes ? fm(a.minutes, 0) : '–']), startY: y, theme: 'grid', margin: { left: 12, right: 12 }, styles: { font: PDFFONT, fontSize: 8.5, cellPadding: 1.6 }, headStyles: { font: PDFFONT, fontStyle: 'bold', fillColor: [29, 122, 56] } });
+    pdf.autoTable({ head: [['Vùng', 'Cây', 'Diện tích m²', 'Số béc', 'mm/h', 'Nhu cầu mm', 'Phút/ngày']], body: IRR.areas.map(a => [a.name, (doc.areas.find(x => x.id === a.id) || {}).plant || '', fm(a.A, 1), a.n, fm(a.rate, 1), fm(+a.need, 1), a.minutes ? fm(a.minutes, 0) : '–']), startY: y, theme: 'grid', margin: { left: 12, right: 12 }, styles: { font: ffPDF(popt().ff), fontSize: 8.5, cellPadding: 1.6 }, headStyles: { font: ffPDF(popt().ff), fontStyle: 'bold', fillColor: [29, 122, 56] } });
   }
   const w = warnings();
-  if (w.length) { y = pdf.lastAutoTable.finalY + 10; pdf.autoTable({ head: [['Mức', 'Lưu ý kỹ thuật']], body: w.map(x => [{ bad: 'Lỗi', warn: 'Lưu ý', info: 'Tin' }[x.lvl], x.text]), startY: y, theme: 'grid', margin: { left: 12, right: 12 }, styles: { font: PDFFONT, fontSize: 8.5, cellPadding: 1.6 }, headStyles: { font: PDFFONT, fontStyle: 'bold', fillColor: [163, 80, 10] }, columnStyles: { 0: { cellWidth: 16 } } }); }
+  if (w.length) { y = pdf.lastAutoTable.finalY + 10; pdf.autoTable({ head: [['Mức', 'Lưu ý kỹ thuật']], body: w.map(x => [{ bad: 'Lỗi', warn: 'Lưu ý', info: 'Tin' }[x.lvl], x.text]), startY: y, theme: 'grid', margin: { left: 12, right: 12 }, styles: { font: ffPDF(popt().ff), fontSize: 8.5, cellPadding: 1.6 }, headStyles: { font: ffPDF(popt().ff), fontStyle: 'bold', fillColor: [163, 80, 10] }, columnStyles: { 0: { cellWidth: 16 } } }); }
   return pdf.output('blob');
 }
 async function schPdf() {
@@ -712,12 +752,12 @@ const csv = rows => '﻿' + rows.map(r => r.map(v => { const s = String(v == nul
 
 /* ---------- Nút bấm ---------- */
 const JOBS = {
-  'plan-svg': async () => save(`ban-ve-${slug(project())}.svg`, ser(planSheet(false).el)),
+  'plan-svg': async () => save(`ban-ve-${slug(project())}.svg`, await svgFont(planSheet(false).el, popt().ff)),
   'plan-pdf': async () => save(`ho-so-${slug(project())}.pdf`, await fullPdf()),
   'docx': async () => save(`thuyet-minh-${slug(project())}.docx`, await docx()),
   'xlsx': async () => save(`khoi-luong-${slug(project())}.xlsx`, await planWorkbook()),
   'csv': async () => save(`khoi-luong-${slug(project())}.csv`, csv([['STT', 'Nhóm', 'Tên vật tư', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền']].concat(bomRows().map((r, i) => [i + 1, r.group, r.name, r.unit, r.qty, r.price, r.qty * r.price])))),
-  'elev-svg': async () => save(`mat-dung-${slug(project())}.svg`, ser(elevSheet(false).el)),
+  'elev-svg': async () => save(`mat-dung-${slug(project())}.svg`, await svgFont(elevSheet(false).el, popt().ff)),
   'elev-pdf': async () => save(`mat-dung-${slug(project())}.pdf`, await elevPdf()),
   'sch-svg': async () => save(`so-do-nguyen-ly-${slug(project())}.svg`, ser(schSheet(false).el)),
   'sch-pdf': async () => save(`so-do-nguyen-ly-${slug(project())}.pdf`, await schPdf()),
@@ -742,5 +782,5 @@ document.addEventListener('input', e => { if (e.target.id === 'exName' && P()) P
 document.addEventListener('plan:calc', () => { const el = $('#exName'); if (el && document.activeElement !== el && P()) el.value = P().doc.name || ''; });
 
 dl();
-window.TuoiExport = { FMM0, FMM_MIN, FMM_MAX, image4k, save, planSheet, elevSheet, buildSheet, sheetPdf, popt, sheetLayout, PAPERS, PEN0, PEN_NAMES, TB_NAMES, SHEET0, SCALES_ALL, slug, project, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
+window.TuoiExport = { FONTS, svgFont, FMM0, FMM_MIN, FMM_MAX, image4k, save, planSheet, elevSheet, buildSheet, sheetPdf, popt, sheetLayout, PAPERS, PEN0, PEN_NAMES, TB_NAMES, SHEET0, SCALES_ALL, slug, project, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
 })();
