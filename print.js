@@ -32,7 +32,7 @@
       <fieldset${kind !== 'plan' ? ' disabled' : ''}><legend>Thể hiện hệ thống (mặt bằng)</legend><div class="prg">
         ${sel('sym', [['std', 'Ký hiệu quy ước TCVN/ISO'], ['real', 'Hình phụ kiện thật theo vật liệu']], o.sym, 'Ký hiệu', 'Ký hiệu một nét theo TCVN 4036, ISO 4067-1, ISO 14617-8; phóng to không theo tỉ lệ để nổi bật, tường giữ tỉ lệ thật')}
         <label title="Ký hiệu thiết bị, béc, phụ kiện phóng to bao nhiêu lần so với cỡ chuẩn (không theo tỉ lệ bản vẽ)">Phóng ký hiệu <span class="prv" id="prSymV">${(+o.symK).toFixed(1).replace('.', ',')}×</span><input type="range" min="1" max="3" step="0.1" data-p="symK" value="${o.symK}"></label>
-        ${sel('tags', [['leader', 'Mũi tên dẫn ra lề bản vẽ'], ['inline', 'Nhãn ngay cạnh ký hiệu'], ['none', 'Không ghi chú']], o.tags, 'Ghi chú thiết bị')}
+        ${sel('tags', [['table', 'Ghi vào bảng thiết bị (không mũi tên)'], ['inline', 'Nhãn ngay cạnh ký hiệu'], ['none', 'Không ghi chú']], o.tags, 'Ghi chú thiết bị')}
         ${sel('cover', [['line', 'Chỉ đường viền nét đứt'], ['fill', 'Tô nhạt'], ['off', 'Ẩn']], o.cover, 'Vùng phun')}
         ${sel('dimSt', [['arrow', 'Mũi tên'], ['tick', 'Gạch chéo (kiến trúc)']], o.dimSt, 'Đầu đường kích thước')}
         <label class="chk"><input type="checkbox" data-p="plen"${o.plen !== false ? ' checked' : ''}> Chiều dài từng đoạn ống</label>

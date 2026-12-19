@@ -189,6 +189,7 @@
     filterMini:{ kind: 'filter', name: 'Lọc lưới mini gắn ống 16 mm', dp: 3, q0: 600, price: 25000 },
     filter34:  { kind: 'filter', name: 'Lọc lưới 3/4" 120 mesh', dp: 3, q0: 3000, price: 90000 },
     filter1:   { kind: 'filter', name: 'Lọc đĩa 1" 120 mesh', dp: 3, q0: 5000, price: 220000 },
+    tport:     { kind: 'valve', name: 'Cổng ra của timer vòi nhiều cổng (van gắn sẵn trong timer)', dp: 2.5, q0: 1500, minP: 0.5, power: 'built-in', price: 0 },
     sv24:      { kind: 'valve', name: 'Van điện từ 24VAC 3/4" (Orbit, Hunter PGV, Rain Bird)', dp: 3.4, q0: 2000, minP: 0.7, power: '24VAC', price: 450000 },
     sv24one:   { kind: 'valve', name: 'Van điện từ 24VAC 1"', dp: 3, q0: 4500, minP: 0.7, power: '24VAC', price: 650000 },
     sv220:     { kind: 'valve', name: 'Van điện từ 220V tác động trực tiếp 1/2"', dp: 4, q0: 1000, minP: 0, power: '220V', price: 180000 },
@@ -219,6 +220,7 @@
     ground: { name: 'Bể/bồn đặt dưới đất', hint: 'Cần bơm; mặt nước cao hơn bơm thì bơm không phải hút' },
     well:   { name: 'Giếng khoan/giếng đào', hint: 'Nhập độ sâu mặt nước tĩnh' },
     main:   { name: 'Nước thủy cục vào nhà (sau đồng hồ)', hint: 'Áp đường ống cấp nước thành phố tại đồng hồ, thường 0,5–1,5 bar; lên cao mỗi 10 m mất khoảng 1 bar' },
+    stub:   { name: 'Ống chờ có sẵn (ren trong Ø21 / Ø27 / Ø34)', hint: 'Nhà để sẵn đầu ống chờ cho hệ tưới: chọn cỡ, áp đo tại đầu ống khi đóng; áp thấp (cấp từ bồn mái) thì thêm bơm tăng áp ngay sau ống chờ' },
     floortap: { name: 'Vòi nước ở tầng (cấp từ bồn mái hoặc thủy cục)', hint: 'Áp tại vòi tính từ nguồn cấp của nhà: mực nước bồn mái hoặc áp thủy cục, trừ chênh cao và ma sát ống cấp trong nhà' }
   };
   const TANKS = [{ L: 300, d: 0.7, h: 0.9 }, { L: 500, d: 0.76, h: 1.2 }, { L: 1000, d: 0.96, h: 1.5 }, { L: 1500, d: 1.12, h: 1.65 }, { L: 2000, d: 1.2, h: 1.85 }];

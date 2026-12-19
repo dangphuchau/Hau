@@ -734,6 +734,7 @@ function build() {
     if (it.kind === 'pump') { const b = new T.Mesh(new T.CylinderGeometry(0.13, 0.13, 0.28, 16), mat(0x1f6fbf)); b.rotation.z = Math.PI / 2; b.position.y = 0.14; g.add(b); const m2 = new T.Mesh(new T.BoxGeometry(0.22, 0.2, 0.2), mat(0x37474f)); m2.position.set(-0.22, 0.12, 0); g.add(m2); }
     else if (it.kind === 'source') {
       if (it.src === 'tap') { const b = new T.Mesh(new T.BoxGeometry(0.08, 0.1, 0.08), mat(0xb0b7bd)); b.position.y = 0.6; g.add(b); const c = cyl([0, 0, 0], [0, 0.6, 0], 0.01, mat(0x8a949b)); g.add(c); }
+      else if (it.src === 'stub' || it.src === 'main' || it.src === 'floortap') { const r = (+(it.dn || 21)) / 2000; const c = cyl([0, 0, -0.12], [0, 0, 0], r, mat(0x9aa6ae)); g.add(c); const t = new T.Mesh(new T.CylinderGeometry(r * 1.25, r * 1.25, 0.03, 16), mat(0x6d7880)); t.rotation.x = Math.PI / 2; t.position.z = 0.015; g.add(t); }
       else if (it.src === 'well') { const b = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 0.5, 20, 1, true), mat(0x9e9e9e)); b.position.y = 0.25; g.add(b); }
       else {
         const cap = +it.cap || 1000, tk = C.TANKS.find(t => t.L >= cap) || { d: cap <= 30 ? 0.3 : cap <= 120 ? 0.5 : 1.2, h: cap <= 30 ? 0.4 : cap <= 120 ? 0.6 : 1.6 };

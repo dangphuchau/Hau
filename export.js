@@ -110,6 +110,23 @@ function emitterGroups() {
   return [...m.values()];
 }
 const DEVN = { source: 'Nguồn nước', pump: 'Máy bơm', filter: 'Bộ lọc', valve: 'Van điện từ', ball: 'Van khóa tay', check: 'Van một chiều', prv: 'Van giảm áp', gauge: 'Đồng hồ áp', meter: 'Đồng hồ nước', venturi: 'Bộ châm phân', psw: 'Rơ-le áp', tankP: 'Bình tích áp', air: 'Van xả khí', float: 'Phao chống cạn', timer: 'Bộ hẹn giờ', sensor: 'Cảm biến' };
+// bảng thiết bị: gom theo loại + model (tên, quy cách, số lượng)
+function devRows() {
+  const m = new Map();
+  for (const it of P().doc.items) {
+    if (it.kind === 'emitter') continue;
+    let name = DEVN[it.kind] || it.kind, model = '';
+    if (it.kind === 'pump') model = (C.PUMPS[it.pump] || {}).name || '';
+    else if (it.kind === 'timer') { const t = C.TIMERS[it.timer]; model = t ? (t.name.startsWith(t.brand) ? t.name : t.brand + ' ' + t.name) : ''; }
+    else if (it.kind === 'source') { const S = C.SOURCES[it.src] || {}; name = S.name || name; model = it.src === 'stub' ? `Ống chờ ${it.dn ? 'Ø' + it.dn : ''} ${it.thread === 'male' ? 'ren ngoài' : 'ren trong'} · ${fm(+it.bar || 1.5, 1)} bar` : it.src === 'roof' || it.src === 'ground' ? `Bồn ${+it.cap || 1000} L` : it.src === 'tap' || it.src === 'main' ? `${fm(+it.bar || 2, 1)} bar` : ''; }
+    else { const eq = C.EQUIP[it.model] || Object.values(C.EQUIP).find(x => x.kind === it.kind); model = eq ? eq.name : ''; }
+    if (it.kind === 'valve' && it.model === 'tport') { name = 'Cổng ra timer (van trong timer)'; model = 'Khu tưới tuần tự theo cổng'; }
+    if (it.label && it.kind !== 'valve') model = model ? model + ' · ' + it.label : it.label;
+    const key = it.kind + '|' + model; const x = m.get(key) || { kind: it.kind, it, name, model, n: 0 }; x.n++; m.set(key, x);
+  }
+  const ord = ['source', 'pump', 'filter', 'meter', 'gauge', 'psw', 'tankP', 'check', 'ball', 'prv', 'valve', 'timer', 'sensor'];
+  return [...m.values()].sort((a, b) => (ord.indexOf(a.kind) + 99) % 99 - (ord.indexOf(b.kind) + 99) % 99);
+}
 function devices() {
   const m = new Map();
   for (const it of P().doc.items) if (it.kind !== 'emitter') { const x = m.get(it.kind) || { kind: it.kind, it, n: 0 }; x.n++; m.set(it.kind, x); }
@@ -120,7 +137,7 @@ function summary() {
   const src = doc.items.find(i => i.kind === 'source'), tm = doc.items.find(i => i.kind === 'timer'), pu = doc.items.find(i => i.kind === 'pump');
   rows.push(['Công trình', project()]);
   rows.push(['Ngày lập', today()]);
-  if (src) rows.push(['Nguồn nước', src.src === 'tap' ? `Nước máy ${fm(+src.bar || 2, 1)} bar` : src.src === 'well' ? `Giếng khoan sâu ${fm(+src.depth || 5, 1)} m` : `${src.src === 'roof' ? 'Bồn trên mái' : 'Bồn/bể chứa'}, cột nước ${fm(+src.water || 1, 1)} m, đáy bồn cao ${fm(+src.z || 0, 1)} m`]);
+  if (src) rows.push(['Nguồn nước', src.src === 'stub' ? `Ống chờ Ø${src.dn || 21} ren ${src.thread === 'male' ? 'ngoài' : 'trong'}, áp ${fm(src.bar == null ? 1.5 : +src.bar, 1)} bar` : src.src === 'tap' ? `Nước máy ${fm(+src.bar || 2, 1)} bar` : src.src === 'well' ? `Giếng khoan sâu ${fm(+src.depth || 5, 1)} m` : `${src.src === 'roof' ? 'Bồn trên mái' : 'Bồn/bể chứa'}, cột nước ${fm(+src.water || 1, 1)} m, đáy bồn cao ${fm(+src.z || 0, 1)} m`]);
   if (pu) { const p = C.PUMPS[pu.pump]; rows.push(['Máy bơm', p ? `${p.name} (Hmax ${p.hmax} m, Qmax ${p.qmax} L/ph, ${p.w} W)` : 'Bơm tùy chỉnh']); }
   if (tm) { const t = C.TIMERS[tm.timer]; if (t) rows.push(['Bộ hẹn giờ', `${t.brand} – ${t.name}`]); }
   if (G) rows.push(['Số khu tưới', String(G.zones.length || 1)]);
@@ -154,6 +171,7 @@ const PLAN_STYLE = [
   ['.dim path', { stroke: '#526472', 'stroke-width': '0.7', fill: 'none' }],
   ['.dim text', { 'font-size': '10.5', fill: '#0f1d28', halo: 1 }],
   ['.note text', { 'font-size': '11', 'font-style': 'italic', fill: '#526472', halo: 1 }],
+  ['.tag text', { 'font-size': '10', 'font-weight': '600', fill: '#0f1d28', halo: 1 }], ['.tarw path', { stroke: '#0f1d28', fill: 'none' }], ['.tarw polygon', { fill: '#0f1d28' }],
   ['.fit.man path', { stroke: '#7d4fd8' }], ['.fit.man rect', { stroke: '#7d4fd8' }],
   ['.opv', { fill: '#ffffff' }], ['.opw', { fill: '#e3f2fa', stroke: '#2b3a44', 'stroke-width': '0.9' }], ['.opg', { stroke: '#2b7fb0', 'stroke-width': '0.7', fill: 'none' }],
   ['.opj', { stroke: '#2b3a44', 'stroke-width': '1.2', fill: 'none' }], ['.opl', { stroke: '#2b3a44', 'stroke-width': '1.1', fill: 'none' }], ['.opl2', { fill: '#ffffff', stroke: '#2b3a44', 'stroke-width': '0.9' }],
@@ -237,7 +255,8 @@ const FMM0 = { A4: 2, A3: 2.5, A2: 3 }, FMM_MIN = 1, FMM_MAX = 5;
 const fmmOf = o => { const d = FMM0[o.paper] || 2.5; let v = +o.fmm; if (!(v > 0)) v = d * ((+o.font || 100) / 100); return Math.round(Math.min(FMM_MAX, Math.max(FMM_MIN, v)) * 10) / 10; };
 function popt(over) {
   const d = P().doc, o = d.print || {};
-  const r = Object.assign({ paper: 'A3', orient: 'land', scale: 0, mode: 'sys', pen: 1, legend: true, params: true, font: 100, tbOn: true, sym: 'std', symK: 1.5, tags: 'leader', cover: 'line', plen: true, dimSt: 'arrow' }, o, over || {});
+  const r = Object.assign({ paper: 'A3', orient: 'land', scale: 0, mode: 'sys', pen: 1, legend: true, params: true, font: 100, tbOn: true, sym: 'std', symK: 1.5, tags: 'table', cover: 'line', plen: true, dimSt: 'arrow' }, o, over || {});
+  if (r.tags === 'leader') r.tags = 'table';
   r.ff = ffKey(r.ff); r.fmm = fmmOf(r); r.fmmAuto = !(+o.fmm > 0) && !(over && +over.fmm > 0);
   r.pens = Object.assign({}, PEN0, o.pens || {});
   r.tb = Object.assign({ unit: '', owner: '', project: '', place: '', lead: '', drawn: '', check: '', date: '', rev: '', note: '' }, o.tb || {});
@@ -408,7 +427,14 @@ function legendBlocks(kind, o, f, s) {
     const eg = emitterGroups();
     if (eg.length) { head('Béc tưới'); for (const g of eg.slice(0, 12)) ent((sx, sy) => `<g transform="translate(${(sx + X(4.5 * f)).toFixed(2)} ${sy.toFixed(2)}) scale(${sk})">${SY.em(g.sp, { arc: g.sp.arc || 360, rot: 0 })}</g>`, `${g.n} × ${g.sp.name}${g.sp.r && !g.sp.inline ? ` · R ${fm(g.sp.r, 1)} m` : ''}`); }
     const dv = devices();
-    if (dv.length) { head('Thiết bị'); for (const x of dv.slice(0, 14)) ent((sx, sy) => `<g transform="translate(${(sx + X(4.5 * f)).toFixed(2)} ${sy.toFixed(2)}) scale(${(0.7 * f).toFixed(3)})">${SY.dev(x.kind, x.it)}</g>`, `${x.n} × ${DEVN[x.kind] || x.kind}`); }
+    const dr = devRows();
+    if (dr.length) {
+      head('Bảng thiết bị');
+      const th = (x, y, w) => { const c1 = X(x + 9 * f), c3 = X(x + w) - 1; return `<text x="${X(x)}" y="${X(y + 3)}" font-size="${(7 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">KH</text><text x="${c1}" y="${X(y + 3)}" font-size="${(7 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">Tên thiết bị · quy cách</text><text x="${c3}" y="${X(y + 3)}" text-anchor="end" font-size="${(7 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">SL</text><path d="M${X(x)} ${X(y + 4.4)}H${c3}" stroke="#0f1d28" stroke-width="${X(0.13)}"/>`; };
+      B.push({ h: 5 * f, draw: th });
+      for (const r of dr.slice(0, 16)) B.push({ h: rowH * 1.55, draw: (x, y, w) => { const c1 = X(x + 9 * f), c3 = X(x + w) - 1, mw = c3 - c1 - X(6 * f), yy = y + rowH * 0.78;
+        return `<g transform="translate(${(X(x) + X(4 * f)).toFixed(2)} ${X(yy).toFixed(2)}) scale(${(0.7 * f).toFixed(3)})">${SY.dev(r.kind, r.it)}</g><text x="${c1}" y="${X(yy - 0.4 * f)}" font-size="${fs.toFixed(2)}" fill="#0f1d28">${xml(fitCut(r.name, mw, fs))}</text>${r.model ? `<text x="${c1}" y="${X(yy + 2.6 * f)}" font-size="${(fs * 0.8).toFixed(2)}" fill="#526472">${xml(fitCut(r.model, mw, fs * 0.8))}</text>` : ''}<text x="${c3}" y="${X(yy + 0.6 * f)}" text-anchor="end" font-size="${fs.toFixed(2)}" fill="#0f1d28">${r.n}</text><path d="M${X(x)} ${X(y + rowH * 1.55 - 0.2)}H${c3}" stroke="#b0b8be" stroke-width="${X(0.1)}"/>`; } });
+    }
     head('Ký hiệu khác');
     if (o.cover !== 'off') ent((sx, sy) => `<circle cx="${sx + X(4.5 * f)}" cy="${sy}" r="${X(2 * f)}" fill="${o.cover === 'line' ? 'none' : '#d9d9d9'}" stroke="#8c8c8c" stroke-width="${X(o.pens.cover * o.pen)}" stroke-dasharray="${X(1.2)} ${X(0.8)}"/>`, 'Vùng phun theo bán kính thực');
     ent((sx, sy) => `<rect x="${sx}" y="${sy - X(1.6 * f)}" width="${X(9 * f)}" height="${X(3.2 * f)}" fill="#efefef" stroke="#999" stroke-width="${X(o.pens.area * o.pen)}" stroke-dasharray="${X(1.6)} ${X(1)}"/>`, 'Vùng tưới, tường, cây: nét xám (theo tỉ lệ thật)');
@@ -476,7 +502,7 @@ function planStyle(o) {
     ['.wall', { stroke: o.mode === 'bw' ? '#2b2b2b' : '#4a5660', 'stroke-width': pen('wall') }], ['.cov.line', { fill: 'none', 'stroke-dasharray': `${(1.2 * MM).toFixed(2)} ${(0.8 * MM).toFixed(2)}` }],
     ['.dima', { fill: '#263238', stroke: 'none' }], ['.wdim .dima', { fill: '#263238', stroke: 'none' }], ['.plen2 text', { 'font-size': (8 * f).toFixed(2), fill: '#1a1a1a', halo: 1 }],
     ['.wdim path', { 'stroke-width': pen('dim') }], ['.wdim text', { 'font-size': (10 * f).toFixed(2) }], ['.wdim.sub text', { 'font-size': (9 * f).toFixed(2) }], ['.plen text', { 'font-size': (9 * f).toFixed(2) }],
-    ['.t', { 'font-size': (9.5 * f).toFixed(2) }], ['.lbl text', { 'font-size': (11 * f).toFixed(2) }], ['.dim text', { 'font-size': (10.5 * f).toFixed(2) }], ['.note text', { 'font-size': (11 * f).toFixed(2) }]
+    ['.t', { 'font-size': (9.5 * f).toFixed(2) }], ['.lbl text', { 'font-size': (11 * f).toFixed(2) }], ['.dim text', { 'font-size': (10.5 * f).toFixed(2) }], ['.note text', { 'font-size': (11 * f).toFixed(2) }], ['.tag text', { 'font-size': (9 * f).toFixed(2) }]
   ]);
 }
 function elevStyle(o) {
@@ -490,63 +516,13 @@ function penElev(root, o) {
   const d = P().doc, pen = k => o.pens[k] * o.pen * MM;
   for (const g of root.querySelectorAll('[data-t="pipe"]')) { const p = d.pipes.find(x => x.id === g.dataset.id), pp = C.PIPES[p && p.type] || C.PIPES.pe16; for (const el of g.querySelectorAll('polyline')) el.setAttribute('stroke-width', (pp.group === 'micro' ? pen('micro') : pp.od >= 25 ? pen('main') : pen('lat')).toFixed(3)); }
 }
-// ghi chú bằng đường dẫn mũi tên: chữ xếp ở hai cột lề trái/phải của khung hình, mũi tên chỉ thẳng vào ký hiệu
-// (thiết bị: tên + model; béc: một mũi tên cho mỗi loại "n × tên"; ống: đoạn dài nhất của mỗi loại "tên — chiều dài")
-function callouts(V, o, f, box, cw, dlr) {
-  const T = P(), d = T.doc, X = v => v * MM, fs = 8.5 * f, lh = fs * 1.25, zk = +o.symK || 1.5, items = [];
-  const scr = (x, y) => [x * V.s + V.tx, y * V.s + V.ty];
-  for (const it of d.items) {
-    if (it.kind === 'emitter') continue;
-    let nm = DEVN[it.kind] || it.kind, md = '';
-    if (it.kind === 'pump') md = (C.PUMPS[it.pump] || {}).name || '';
-    else if (it.kind === 'timer') { const t = C.TIMERS[it.timer]; md = t ? (t.name.startsWith(t.brand) ? t.name : t.brand + ' ' + t.name) : ''; }
-    else if (it.kind === 'source') nm = it.src === 'tap' ? 'Nguồn nước máy' : it.src === 'well' ? 'Giếng khoan' : it.src === 'roof' ? 'Bồn mái' : 'Bồn/bể chứa';
-    if (it.label) md = it.label;
-    items.push({ p: scr(it.x, it.y), t: [nm, md ? cutT(md, 34) : ''].filter(Boolean), r: 9 * zk });
-  }
-  const eg = new Map();
-  for (const it of d.items) if (it.kind === 'emitter') { const g = eg.get(it.em) || { n: 0, it }; g.n++; eg.set(it.em, g); }
-  for (const [em, g] of eg) { const sp = C.EMITTERS[em] || {}; items.push({ p: scr(g.it.x, g.it.y), t: [`${g.n} × ${cutT(sp.name || 'béc', 30)}`, sp.r && !sp.inline ? `R ${fm(sp.r, 1)} m` : ''].filter(Boolean), r: 5 * zk }); }
-  const pt = new Map();
-  for (const p of d.pipes) for (let i = 0; i + 1 < p.pts.length; i++) { const a = p.pts[i], b = p.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), c = pt.get(p.type); if (!c || L > c.L) pt.set(p.type, { L, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }); }
-  const tot = new Map(); for (const x of pipeLengths()) tot.set(x.t, x.L);
-  for (const [t, c] of pt) { const pp = C.PIPES[t] || {}; items.push({ p: scr(c.m[0], c.m[1]), t: [`${(pp.name || t).replace(/^Ống |^Dây /, '')}`, `tổng ${fm(tot.get(t) || 0, 1)} m`], r: 2 }); }
-  const [bx, by, bw, bh] = box.map(X), cwp = X(cw), mid = bx + bw / 2;
-  // chia hai bên theo vị trí, rồi cân số mục: chuyển mục gần trục giữa nhất sang bên ít hơn
-  let L = items.filter(c => c.p[0] < mid), R = items.filter(c => c.p[0] >= mid);
-  while (Math.abs(L.length - R.length) > 2) { const [A, B2] = L.length > R.length ? [L, R] : [R, L]; A.sort((a, b) => Math.abs(a.p[0] - mid) - Math.abs(b.p[0] - mid)); B2.push(A.shift()); }
-  L.sort((a, b) => a.p[1] - b.p[1]); R.sort((a, b) => a.p[1] - b.p[1]);
-  let g = '';
-  const side = (arr, left) => {
-    const hs = arr.map(c => c.t.length * lh + 3 * f), top = by + 6 * f, bot = by + bh - 4 * f;
-    // xếp theo y mục tiêu, đẩy xuống để không chồng, rồi dồn ngược lên nếu tràn đáy
-    // gom nhóm chồng nhau, đặt mỗi nhóm giữa trung bình vị trí mục tiêu (mũi tên ít xiên nhất), giữ trong khung
-    let gs = arr.map((c, i) => ({ i0: i, n: 1, h: hs[i], want: c.p[1] - hs[i] / 2, sw: c.p[1] - hs[i] / 2 }));
-    const place = g => Math.min(bot - g.h, Math.max(top, g.sw / g.n));
-    for (let ch = true; ch;) { ch = false; for (let j = 0; j + 1 < gs.length; j++) { const a = gs[j], b = gs[j + 1]; if (place(a) + a.h > place(b) - 1e-6) { let off = a.h, sw = a.sw; for (let q = 0; q < b.n; q++) sw += arr[b.i0 + q].p[1] - hs[b.i0 + q] / 2 - (q ? hs.slice(b.i0, b.i0 + q).reduce((x, y) => x + y, 0) : 0) - off; gs.splice(j, 2, { i0: a.i0, n: a.n + b.n, h: a.h + b.h, sw }); ch = true; break; } } }
-    const ys = []; for (const g of gs) { let y = place(g); for (let q = 0; q < g.n; q++) { ys.push(y); y += hs[g.i0 + q]; } }
-    arr.forEach((c, i) => {
-      const y = ys[i], tx = left ? Math.max(bx + cwp, dlr[0]) - 2 * f : Math.min(bx + bw - cwp, dlr[1]) + 2 * f, an = left ? 'end' : 'start', ly = y + lh * 0.8;
-      const wMax = cwp - 4 * f, tws = c.t.map((t, j) => fitCut(t, wMax, j ? fs * 0.88 : fs, !j));
-      c.t.forEach((t, j) => { g += `<text x="${tx.toFixed(2)}" y="${(y + lh * (j + 0.8)).toFixed(2)}" text-anchor="${an}" font-size="${(j ? fs * 0.88 : fs).toFixed(2)}"${j ? ' fill="#333333"' : ' font-weight="700" fill="#000000"'}>${xml(tws[j])}</text>`; });
-      const w0 = Math.min(wMax, tW(tws[0], fs, 1)), sx = left ? tx + 1.5 * f : tx - 1.5 * f, sh = left ? sx + 4 * f : sx - 4 * f;
-      // đường dẫn: gạch ngang dưới chữ → vai ngang → thẳng tới ký hiệu, đầu mũi tên dừng ở mép ký hiệu
-      const ux = c.p[0] - sh, uy = c.p[1] - (ly + 1.2 * f), D = Math.hypot(ux, uy) || 1, ex = c.p[0] - ux / D * c.r, ey = c.p[1] - uy / D * c.r;
-      const ul = left ? tx - w0 : tx + w0, ah = 2.6 * MM * 0.55 * f, aw2 = ah * 0.36, nx = -uy / D, ny = ux / D, bx0 = ex - ux / D * ah, by0 = ey - uy / D * ah;
-      g += `<path d="M${ul.toFixed(2)} ${(ly + 1.2 * f).toFixed(2)}H${sh.toFixed(2)}L${bx0.toFixed(2)} ${by0.toFixed(2)}" fill="none" stroke="#000000" stroke-width="${X(0.13).toFixed(3)}"/>`;
-      g += `<polygon points="${ex.toFixed(2)},${ey.toFixed(2)} ${(bx0 + nx * aw2).toFixed(2)},${(by0 + ny * aw2).toFixed(2)} ${(bx0 - nx * aw2).toFixed(2)},${(by0 - ny * aw2).toFixed(2)}" fill="#000000"/>`;
-    });
-  };
-  side(L, true); side(R, false);
-  return `<g>${g}</g>`;
-}
 // một tờ bản vẽ: kind 'plan' | 'elev'
 function buildSheet(kind, pdf, over) {
   const o = popt(over), L = sheetLayout(o), f = L.f, X = v => v * MM, T = P(), sh = Object.assign({}, o.sheets[kind]);
   FW = FONTS[o.ff][3];
   if (kind === 'elev' && window.TuoiElev && !/\(/.test(sh.title)) sh.title += ' (' + (window.TuoiElev.dirName || '').toUpperCase() + ')';
   const W = X(L.w), H = X(L.h), [dx, dy, dw, dh] = L.dwg, padIn = 5, titleH = 13 * f;
-  const STD = kind === 'plan' && o.sym !== 'real', CO = STD && o.tags === 'leader', cwC = CO ? Math.min(40 * Math.max(0.85, L.k), dw * 0.22) : 0;
+  const STD = kind === 'plan' && o.sym !== 'real', cwC = 0;
   const aw = dw - 2 * padIn - 2 * cwC, ah = dh - 2 * padIn - titleH;
   let ext, cx, cy;
   if (kind === 'plan') { const [a, b, c, d] = T.bounds(), pad = 0.8; ext = [c - a + 2 * pad, d - b + 2 * pad]; cx = (a + c) / 2; cy = (b + d) / 2; }
@@ -554,12 +530,11 @@ function buildSheet(kind, pdf, over) {
   const N = pickScale(o, ext, aw, ah), s = 1000 / N * MM;
   const mx = X(dx + dw / 2), my = X(dy + padIn + ah / 2);
   const V = kind === 'plan' ? { s, tx: mx - cx * s, ty: my - cy * s, W, H } : { s, tx: mx - cx * s, ty: my + cy * s, W, H };
-  if (STD) V.pr = { symK: +o.symK || 1.5, cover: o.cover || 'line', tags: o.tags || 'leader', plen: o.plen !== false, dimSt: o.dimSt || 'arrow', areaLbl: o.tags !== 'none' };
+  if (STD) V.pr = { symK: +o.symK || 1.5, cover: o.cover || 'line', tags: o.tags || 'table', plen: o.plen !== false, dimSt: o.dimSt || 'arrow', areaLbl: o.tags !== 'none' };
   const dwg = unvar(kind === 'plan' ? T.drawExport(V) : window.TuoiElev.svg(V));
   let h = `<rect x="0" y="0" width="${W.toFixed(2)}" height="${H.toFixed(2)}" fill="#ffffff"/>`;
   const [fx, fy, fw, fh] = L.frame;
   h += `<clipPath id="dclip"><rect x="${X(dx)}" y="${X(dy)}" width="${X(dw)}" height="${X(dh - titleH)}"/></clipPath><g clip-path="url(#dclip)" id="dwg">${dwg}</g>`;
-  if (CO) h += callouts(V, o, f, [dx + padIn, dy + padIn, dw - 2 * padIn, dh - 2 * padIn - titleH], cwC, [mx - ext[0] * s / 2, mx + ext[0] * s / 2]);
   // tên bản vẽ dưới hình
   const ty = dy + dh - padIn - 2, tcx = dx + dw / 2, tt = `${sh.title}`;
   const fT = fitFs(tt, 13.5 * f, X(dw - 10), 13.5 * f, 1), tWidth = Math.min(X(dw - 10), tW(tt, fT, 1));

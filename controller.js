@@ -28,10 +28,19 @@ function readPlan() {
       const em = R && R.ok ? R.emitters.filter(e => e.st !== 'off') : [];
       z.push({ id, name: 'Khu ' + id, Q: R && R.ok ? R.Q : 0, n: em.length, sug: ir && ir.minutes ? ir.minutes : null, W: R && R.src && R.src.pump ? R.src.pump.w : 0, low: em.filter(e => e.st === 'low' || e.st === 'dry').length });
     }
-    const tm = P.doc.items.find(i => i.kind === 'timer');
-    const valves = P.doc.items.filter(i => i.kind === 'valve');
-    info = { zones: z, timer: tm ? tm.timer : null, valves, pump: P.G.pump ? C.PUMPS[P.G.pump.pump] : null, src: P.G.src, name: P.doc.name };
-  } else info = { zones: [{ id: '1', name: 'Khu 1', Q: 0, n: 0, sug: null, W: 0 }], timer: null, valves: [], pump: null, src: null, name: '' };
+    const timers = P.doc.items.filter(i => i.kind === 'timer');
+    if (!timers.some(t => t.id === st.tmId)) st.tmId = timers[0] ? timers[0].id : null;
+    const tm = timers.find(t => t.id === st.tmId);
+    let valves = P.doc.items.filter(i => i.kind === 'valve'), zs = z;
+    if (timers.length > 1 && tm) {
+      const own = v => (v.tm && timers.some(t => t.id === v.tm) ? v.tm : timers[0].id) === tm.id;
+      const mine = new Set(valves.filter(own).map(v => String(v.zone || 1))), other = new Set(valves.filter(v => !own(v)).map(v => String(v.zone || 1)));
+      valves = valves.filter(own);
+      zs = z.filter(x => mine.has(x.id) || (!other.has(x.id) && tm === timers[0]));
+      if (!zs.length) zs = [{ id: '-', name: 'Chưa gán van', Q: 0, n: 0, sug: null, W: 0 }];
+    }
+    info = { zones: zs, timers: timers.map(t => ({ id: t.id, name: t.label || (C.TIMERS[t.timer] || {}).name || 'Bộ hẹn giờ' })), timer: tm ? tm.timer : null, valves, pump: P.G.pump ? C.PUMPS[P.G.pump.pump] : null, src: P.G.src, name: P.doc.name };
+  } else info = { zones: [{ id: '1', name: 'Khu 1', Q: 0, n: 0, sug: null, W: 0 }], timers: [], timer: null, valves: [], pump: null, src: null, name: '' };
   if (!st.model || (st.follow && info.timer)) st.model = info.timer || st.model || 'orbitBhyve';
   // lần đầu: điền sẵn thời gian gợi ý cho chương trình A
   if (!st.init && info.zones.some(z => z.sug)) { st.init = 1; const p = st.progs[0], n = Math.max(1, p.starts.filter(x => tmin(x) != null).length); for (const z of info.zones) p.run[z.id] = Math.max(1, Math.ceil((z.sug || 5) / n)); }
@@ -138,6 +147,7 @@ function render() {
   root.innerHTML = `<div class="ctl-grid">
     <div>
       <label class="f" style="margin-bottom:12px"><span>Bộ hẹn giờ</span><select id="ctlModel">${timerOpts()}</select></label>
+      ${info.timers.length > 1 ? `<label class="f" style="margin-bottom:12px"><span>Bộ trên mặt bằng (${info.timers.length} bộ)</span><select id="ctlTm">${info.timers.map(x => `<option value="${esc(x.id)}"${x.id === st.tmId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
       <label class="c"><input type="checkbox" id="ctlFollow"${st.follow ? ' checked' : ''}> Lấy theo bộ hẹn giờ đặt trên mặt bằng</label>
       <div class="dev" style="margin-top:10px">
         <div class="brandname"><span>${esc(t.brand.toUpperCase())}</span><span>${t.wifi ? 'Wi-Fi' : esc(t.power)}</span></div>
@@ -217,6 +227,7 @@ window.addEventListener('pagehide', () => { try { localStorage.setItem(KEY, JSON
 root.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'ctlModel') { st.model = el.value; st.follow = false; save(); render(); return; }
+  if (el.id === 'ctlTm') { st.tmId = el.value; st.follow = true; save(); readPlan(); EV = schedule(); render(); return; }
   if (el.id === 'ctlFollow') { st.follow = el.checked; save(); render(); return; }
   if (el.id === 'ctlSeason') { st.seasonal = Math.max(0, +el.value || 0); save(); EV = schedule(); renderWeek(); return; }
   if (el.dataset.pd) { const [i, k] = el.dataset.pd.split(':').map(Number), p = st.progs[i]; p.days = el.checked ? [...new Set([...p.days, k])].sort() : p.days.filter(x => x !== k); }

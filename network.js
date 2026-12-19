@@ -52,7 +52,7 @@
     if (!src) return null;
     const z = num(src.z, 0);
     if (src.src === 'well') return z - Math.max(0, num(src.depth, 5));
-    if (src.src === 'tap' || src.src === 'main' || src.src === 'floortap') return z;
+    if (src.src === 'tap' || src.src === 'main' || src.src === 'floortap' || src.src === 'stub') return z;
     return z + Math.max(0, num(src.water, 1));
   }
 
@@ -159,7 +159,7 @@
       emitters.push({ node: id, it: l.it, host, d: l.d, tube: type, L, direct });
     }
     // gốc: mỗi mạng liên thông một gốc, ưu tiên bơm > bồn/bể > thủy cục > vòi
-    const pri = it => it.kind === 'pump' ? 0 : isTank(it) ? 1 : it.src === 'main' ? 2 : it.src === 'well' ? 4 : 3;
+    const pri = it => it.kind === 'pump' ? 0 : isTank(it) ? 1 : it.src === 'main' || it.src === 'stub' ? 2 : it.src === 'well' ? 4 : 3;
     const cands = items.filter(i => (i.kind === 'pump' || i.kind === 'source') && itemNode.has(i.id)).sort((a, b) => pri(a) - pri(b));
     const sources = items.filter(i => i.kind === 'source');
     if (!items.some(i => i.kind === 'pump' || i.kind === 'source')) warn.push({ lvl: 'bad', text: 'Chưa đặt nguồn nước (thủy cục, vòi, bồn, giếng) hoặc bơm.' });
@@ -217,7 +217,7 @@
     let h = 0;
     for (const it of node.items) {
       if (it === skip || it.kind === 'prv' || it.kind === 'pump') continue;
-      const k = it.kind === 'source' ? (it.src === 'main' ? 'meter' : it.src === 'tap' || it.src === 'floortap' ? 'ball' : null) : it.model;
+      const k = it.kind === 'source' ? (it.src === 'main' ? 'meter' : it.src === 'tap' || it.src === 'floortap' || it.src === 'stub' ? 'ball' : null) : it.model;
       if (!k) continue;
       const eq = EQUIP[k] || EQUIP[{ filter: 'filter34', valve: 'sv24', check: 'check', ball: 'ball', meter: 'meter', venturi: 'venturi' }[it.kind]];
       if (!eq || !eq.dp) continue;
@@ -256,8 +256,9 @@
   function sourceFn(G0, c) {
     c = c || (G0.comps && G0.comps[G0.main]) || {};
     const pump = c.pump, src = c.src, root = G0.nodes[c.root], plan = G0.plan;
-    const tapLike = src && (src.src === 'tap' || src.src === 'main' || src.src === 'floortap');
-    const tapFn = !tapLike ? null : src.src === 'floortap' ? houseTap(src, plan) : { H: measured(num(src.bar, src.src === 'main' ? 1.2 : 2), num(src.lpm, src.src === 'main' ? 25 : 15)), Hs: num(src.bar, src.src === 'main' ? 1.2 : 2) * BAR, steps: [['Áp ' + (src.src === 'main' ? 'thủy cục tại đồng hồ' : 'nước máy khi đóng vòi'), `${f2(num(src.bar, src.src === 'main' ? 1.2 : 2))} bar; mở hết ${f2(num(src.lpm, src.src === 'main' ? 25 : 15))} L/ph`]], label: src.src === 'main' ? 'Thủy cục' : 'Nước máy' };
+    const tapLike = src && (src.src === 'tap' || src.src === 'main' || src.src === 'floortap' || src.src === 'stub');
+    const stubFn = src && src.src === 'stub' ? (() => { const dn = num(src.dn, 21), b = num(src.bar, 1.5), l = num(src.lpm, { 21: 20, 27: 35, 34: 60 }[dn] || 20); return { H: measured(b, l), Hs: b * BAR, steps: [['Ống chờ có sẵn', `Ø${dn} ren ${src.thread === 'male' ? 'ngoài' : 'trong'}`], ['Áp tại ống chờ khi đóng', `${f2(b)} bar; mở hết ${f2(l)} L/ph`]], label: 'Ống chờ Ø' + dn }; })() : null;
+    const tapFn = !tapLike ? null : stubFn ? stubFn : src.src === 'floortap' ? houseTap(src, plan) : { H: measured(num(src.bar, src.src === 'main' ? 1.2 : 2), num(src.lpm, src.src === 'main' ? 25 : 15)), Hs: num(src.bar, src.src === 'main' ? 1.2 : 2) * BAR, steps: [['Áp ' + (src.src === 'main' ? 'thủy cục tại đồng hồ' : 'nước máy khi đóng vòi'), `${f2(num(src.bar, src.src === 'main' ? 1.2 : 2))} bar; mở hết ${f2(num(src.lpm, src.src === 'main' ? 25 : 15))} L/ph`]], label: src.src === 'main' ? 'Thủy cục' : 'Nước máy' };
     if (pump) {
       const p = pump.pump === 'custom' ? Object.assign({ hmax: 20, qmax: 30, n: 1.3, w: 100 }, pump.custom) : PUMPS[pump.pump] || PUMPS.per200;
       const wl = src && !tapLike ? waterLevel(src) : root.z - 0.5;
@@ -517,9 +518,10 @@
       } else if (it.kind === 'pump') {
         const p = PUMPS[it.pump]; add('Bơm', p ? p.name : 'Bơm tùy chỉnh', 1, 'cái', p ? p.price : 0);
       } else if (it.kind === 'timer') {
-        const t = CAT.TIMERS[it.timer] || CAT.TIMERS.digi; add('Điều khiển', t.brand + ' – ' + t.name, 1, 'bộ', 0);
+        const t = CAT.TIMERS[it.timer] || CAT.TIMERS.digi; add('Điều khiển', t.brand + ' – ' + t.name, 1, 'bộ', t.price || 0);
       } else if (it.kind === 'source') {
         if (it.src === 'roof' || it.src === 'ground') add('Nguồn', `Bồn nước ${num(it.cap, 1000)} L`, 1, 'cái', 0);
+        if (it.src === 'stub') add('Nguồn', `Nối ren ngoài Ø${num(it.dn, 21)} vào ống chờ + van khóa đầu nguồn`, 1, 'bộ', { 21: 25000, 27: 35000, 34: 50000 }[num(it.dn, 21)] || 25000);
       } else if (it.kind !== 'note') {
         const eq = EQUIP[it.model] || Object.values(EQUIP).find(x => x.kind === it.kind);
         if (eq) add('Thiết bị', eq.name, 1, 'cái', eq.price);
@@ -528,7 +530,7 @@
     // dòng béc trong dây nhỏ giọt: chiều dài dây tính ở mục ống
     if (stakes) add('Phụ kiện', EQUIP.stake.name, stakes, 'cái', EQUIP.stake.price);
     const timer = (plan.items || []).find(i => i.kind === 'timer');
-    const valves = (plan.items || []).filter(i => i.kind === 'valve');
+    const valves = (plan.items || []).filter(i => i.kind === 'valve' && i.model !== 'tport' && ((EQUIP[i.model] || {}).power || '24VAC') !== 'built-in');
     if (timer && valves.length) {
       const wire = valves.reduce((s, v) => s + Math.abs(v.x - timer.x) + Math.abs(v.y - timer.y) + Math.abs(num(v.z, 0) - num(timer.z, 1.2)) + 1, 0) * 1.15;
       add('Điện', EQUIP.wire.name, Math.ceil(wire), 'm', EQUIP.wire.price);
@@ -545,7 +547,7 @@
   /* ---------- Tóm tắt hệ thống cho sơ đồ nguyên lý ---------- */
   function describe(G0, res) {
     const items = G0.plan.items || [], src = G0.src, pump = G0.pump;
-    const desc = { source: src ? { kind: src.src || 'tap', info: src.src === 'tap' ? `${num(src.bar, 2)} bar` : src.src === 'well' ? `sâu ${num(src.depth, 5)} m` : `cột nước ${num(src.water, 1)} m, cao độ ${num(src.z, 0)} m` } : null };
+    const desc = { source: src ? { kind: src.src || 'tap', info: src.src === 'tap' || src.src === 'stub' ? `${src.src === 'stub' ? 'ống chờ Ø' + num(src.dn, 21) + ', ' : ''}${num(src.bar, 2)} bar` : src.src === 'well' ? `sâu ${num(src.depth, 5)} m` : `cột nước ${num(src.water, 1)} m, cao độ ${num(src.z, 0)} m` } : null };
     if (pump) { const p = PUMPS[pump.pump]; desc.pump = { name: p ? p.name : 'Bơm', info: p ? `Hmax ${p.hmax} m · Qmax ${p.qmax} L/ph · ${p.w} W` : '' }; }
     // thiết bị trên đường chính: từ gốc tới van đầu tiên
     const inline = [];

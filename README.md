@@ -138,10 +138,31 @@ Giao diện dùng 6 màu phối (xanh than, xanh ngọc, xanh lá, vàng nắng,
 ### Bản in rõ ràng, ký hiệu theo quy ước
 
 - **Thể hiện hệ thống** (mặt bằng): *Ký hiệu quy ước TCVN/ISO* (một nét đen trắng, theo cách thể hiện của TCVN 4036:1985 ký hiệu đường ống kỹ thuật vệ sinh, ISO 4067-1 cấp thoát nước, ISO 14617-8 van; béc phun vẽ hình tròn tô theo góc phun như bản vẽ tưới thông dụng) hoặc *Hình phụ kiện thật theo vật liệu*. Ký hiệu **phóng 1–3 lần, không theo tỉ lệ** để nổi bật; tường, vùng, cây giữ **đúng tỉ lệ thật**.
-- **Ghi chú bằng mũi tên**: tên thiết bị và model, mỗi loại béc một mũi tên (“9 × béc… · R 3,7 m”), mỗi loại ống một mũi tên (“PE 16 mm · tổng 28,1 m”); chữ xếp ở hai lề sát hình vẽ, tự giãn không chồng, mũi tên dừng ở mép ký hiệu. Hoặc nhãn cạnh ký hiệu, hoặc không ghi chú.
-- **Không cần khung tên / chú thích**: bỏ chọn *Khung tên* thì hình vẽ chiếm cả khung (chú thích, nếu bật, thành cột hẹp); bỏ cả hai để in chỉ hình vẽ với ghi chú mũi tên.
+- **Bảng thiết bị** trong khung chú thích thay cho ghi chú mũi tên: mỗi dòng gồm ký hiệu, tên thiết bị, quy cách/model và số lượng; béc và ống liệt kê theo loại. Hoặc ghi nhãn cạnh ký hiệu, hoặc không ghi.
+- **Không cần khung tên / chú thích**: bỏ chọn *Khung tên* thì hình vẽ chiếm cả khung (chú thích, nếu bật, thành cột hẹp); bỏ cả hai để in chỉ hình vẽ.
 - Vùng phun: chỉ đường viền nét đứt (mặc định), tô nhạt hoặc ẩn. Chiều dài đoạn ống in nhỏ theo phương ống, không có ô nền che ống.
 - **Đường kích thước theo phương đối tượng**: chữ xoay theo phương đo, nằm trên đường kích thước, có viền trắng nên không dính vào tường, ống; đầu **mũi tên** (hoặc gạch chéo kiểu kiến trúc); đoạn ngắn tự đưa mũi tên ra ngoài và đặt số phía sau.
+
+### Nhãn dán trên bản vẽ
+
+Công cụ **Nhãn** (phím N) hoặc nút *Gắn nhãn* trong thuộc tính: gắn nhãn cho ống, cây, thiết bị, béc, vùng tưới. Chọn nội dung bằng ô đánh dấu: ống (loại, đường kính, chiều dài đoạn hoặc cả ống, lưu lượng, **mũi tên hướng nước chảy**, khu), cây (loài, cỡ chậu, nhu cầu nước, số cây), thiết bị (tên, model, áp, khu), vùng (tên, diện tích, phút tưới). Vị trí trên/dưới/trái/phải/đè lên; chữ chạy **theo phương ống** (luôn đọc từ trái sang phải, từ dưới lên) hoặc nằm ngang; cỡ chữ, vị trí dọc ống, kéo nhãn để dời. *Gắn cho tất cả* ống/từng đoạn, *mỗi loài cây một nhãn*, *Áp dụng cho mọi nhãn cùng loại*. Nhãn in ra cùng bản vẽ.
+
+### Thao tác nhanh
+
+- **Chọn cây làm vùng tưới**: công cụ Vùng tưới → kiểu *Chọn cây*, bấm vào cây là có ngay vùng tưới theo tán/chậu. Ở công cụ Cây có *Mọi cây thành vùng tưới*.
+- **Đi ống dọc tường**: khi bắt điểm *sát tường* bật, bấm điểm đầu và điểm cuối, ống **tự đi theo các góc tường** (tìm đường ngắn nhất qua các góc mép tường trong). Thêm bắt điểm **vuông góc** từ điểm trước tới ống/tường.
+- **Offset ống**: thuộc tính ống → *Offset ống* sang trái/phải một khoảng, giữ bản gốc hoặc dời.
+- **Kéo đoạn ống**: chọn một ống, kéo tay nắm giữa đoạn để dời song song cả đoạn (ống đứng nối ở hai đầu đi theo); thả ra rồi gõ khoảng dời chính xác + Enter.
+- **Rải béc** (phím B): bấm điểm đầu và điểm cuối trên một ống (có thể qua góc), gõ **số béc** muốn rải, Enter: béc chia đều trên đoạn, chọn có béc ở hai đầu hay không, cách ống bao nhiêu.
+- **Béc tự động theo cây**: công cụ Cây → *Béc tự động cho mọi cây* nhận từng loài cây (chậu, cây bụi, cây treo, cỏ…) và đặt loại béc, số béc phù hợp quanh gốc; tùy chọn kèm ống nhánh nối vào. Cây đã có béc thì bỏ qua.
+- **Phụ kiện tại điểm nối**: tự nhận co, tê, thập, bịt, nối giảm, khởi thủy theo số ống và góc; bấm vào điểm nối để đổi sang nối thẳng, nối ren ngoài/ren trong, tê giảm, van khóa, tê ren cắm béc, hoặc bỏ phụ kiện. Khối lượng và bản in cập nhật theo.
+
+### Nhà chừa sẵn ống chờ Ø21/27/34, timer nhiều cổng
+
+- Nguồn **Ống chờ có sẵn**: chọn cỡ Ø21/27/34, ren trong hoặc ren ngoài, áp đo khi đóng và lưu lượng mở hết (mặc định 20/35/60 L/ph). Khối lượng tự thêm bộ nối ren + van khóa đầu nguồn. Nút *+ Bơm tăng áp, lọc và timer Orbit 3 cổng* lắp sẵn chuỗi ống chờ → lọc → bơm → timer → 3 cổng ra.
+- **Timer vòi nhiều cổng** (Orbit 1, 2, 3, 4 cổng, Buddy, B-hyve XD…): nút *Tạo N cổng ra* sinh mỗi cổng là một van gắn trong timer, mỗi cổng một khu, **tưới tuần tự**. Cảnh báo khi số khu vượt số cổng.
+- **Nhiều bộ hẹn giờ trong một hệ**: mỗi van có ô *Điều khiển bởi* để gán cho bộ hẹn giờ; dây điều khiển vẽ từ đúng bộ; thẻ *Bộ hẹn giờ* chọn từng bộ để lập trình và mô phỏng riêng các khu của bộ đó.
+- Mẫu *Ban công: ống chờ ren trong Ø21 → bơm tăng áp → timer Orbit 3 cổng*: K1 nhỏ giọt chậu sát tường, K2 phun sương chậu treo dưới giàn 2,3 m, K3 nhỏ giọt 8 tia cho chậu lớn chân lan can, van giảm áp cho hai khu nhỏ giọt.
 
 ### Sửa kích thước bằng cách nhập số
 

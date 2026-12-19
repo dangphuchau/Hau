@@ -60,6 +60,7 @@
     switch (kind) {
       case 'source':
         if (it.src === 'tap' || it.src === 'floortap') return `<path d="M${s(-9)} 0H${s(-2)}M${s(-2)} ${s(-5)}V${s(5)}" stroke="${K}" stroke-width="1.4" fill="none"/><path d="M${s(-2)} 0H${s(5)}V${s(7)}" stroke="${K}" stroke-width="1.4" fill="none"/><path d="M${s(-5)} ${s(-5)}H${s(1)}" stroke="${K}" stroke-width="1.4"/>`;
+        if (it.src === 'stub') return `<path d="M${s(-10)} ${s(-7)}V${s(7)}" stroke="${K}" stroke-width="2"/><rect x="${s(-10)}" y="${s(-4)}" width="${s(11)}" height="${s(8)}" fill="${Wt}" stroke="${K}" stroke-width="1.1"/><path d="M${s(2)} ${s(-5)}V${s(5)}M${s(5)} ${s(-5)}V${s(5)}M${s(8)} ${s(-5)}V${s(5)}" stroke="${K}" stroke-width="1.1"/>`;
         if (it.src === 'main') return `<circle r="${s(8)}" fill="${Wt}" stroke="${K}" stroke-width="1.1"/>${tx('TC', 3, 7.5)}`;
         if (it.src === 'well') return `<circle r="${s(9)}" fill="${Wt}" stroke="${K}" stroke-width="1.1"/><circle r="${s(5)}" fill="none" stroke="${K}" stroke-width="1"/>`;
         return box(11, 7) + tx('BỒN', 3, 7.5);
