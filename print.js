@@ -5,6 +5,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let kind = 'plan', tPrev = 0;
   const store = () => { const d = P().doc; d.print = d.print || {}; return d.print; };
+  const mm = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' mm';
   const hasElev = () => window.TuoiElev && P().doc.levels && P().doc.levels.length;
 
   function form() {
@@ -21,7 +22,8 @@
         ${sel('scale', scales, o.scale || 0, 'Tỉ lệ', 'Tự động: chọn tỉ lệ chuẩn lớn nhất mà hình vẫn vừa khung')}
         ${sel('mode', [['color', 'In màu'], ['gray', 'Thang xám'], ['bw', 'Đen trắng (nét đen)']], o.mode, 'Màu in')}
         <label>Độ đậm nét <span class="prv" id="prPenV">${Math.round(o.pen * 100)}%</span><input type="range" min="0.6" max="1.6" step="0.05" data-p="pen" value="${o.pen}"></label>
-        <label>Cỡ chữ <span class="prv" id="prFontV">${o.font}%</span><input type="range" min="70" max="150" step="5" data-p="font" value="${o.font}"></label>
+        <label title="Chiều cao chữ ghi chú trên giấy in; tiêu đề, khung tên, chú thích tỉ lệ theo">Cỡ chữ in <span class="prv" id="prFontV">${mm(o.fmm)}${o.fmmAuto ? ' (theo khổ)' : ''}</span><input type="range" min="${E.FMM_MIN}" max="${E.FMM_MAX}" step="0.1" data-p="fmm" value="${o.fmm}"></label>
+        <div class="prfs" role="group" aria-label="Cỡ chữ chuẩn"><span>Chữ chuẩn:</span>${[1, 1.8, 2.5, 3.5, 5].map(v => `<button type="button" data-pr="fmm" data-v="${v}" aria-pressed="${!o.fmmAuto && Math.abs(o.fmm - v) < 0.05}">${mm(v)}</button>`).join('')}<button type="button" data-pr="fmm" data-v="auto" aria-pressed="${o.fmmAuto}" title="A4: 2 mm · A3: 2,5 mm · A2: 3 mm">Theo khổ</button><input type="number" min="${E.FMM_MIN}" max="${E.FMM_MAX}" step="0.1" data-p="fmm" value="${o.fmm}" aria-label="Cỡ chữ (mm)"><em>mm</em></div>
         <label class="chk"><input type="checkbox" data-p="legend"${o.legend ? ' checked' : ''}> Cột chú thích</label>
         <label class="chk"><input type="checkbox" data-p="params"${o.params ? ' checked' : ''}> Thông số chính</label>
         ${txt('s.title', sh.title, 'Tên bản vẽ')}${txt('s.no', sh.no, 'Bản vẽ số')}
@@ -55,7 +57,14 @@
     if (k.startsWith('tb.')) (st.tb = st.tb || {})[k.slice(3)] = v;
     else if (k.startsWith('s.')) { st.sheets = st.sheets || {}; (st.sheets[kind] = st.sheets[kind] || {})[k.slice(2)] = v; }
     else if (k.startsWith('pen.')) { const n = parseFloat(v); if (n > 0) (st.pens = st.pens || {})[k.slice(4)] = n; }
-    else if (k === 'pen' || k === 'font') { st[k] = +v; const L = $(k === 'pen' ? '#prPenV' : '#prFontV'); if (L) L.textContent = Math.round(k === 'pen' ? v * 100 : v) + '%'; }
+    else if (k === 'pen') { st.pen = +v; const L = $('#prPenV'); if (L) L.textContent = Math.round(v * 100) + '%'; }
+    else if (k === 'fmm') {
+      const n = Math.min(X().FMM_MAX, Math.max(X().FMM_MIN, parseFloat(String(v).replace(',', '.')) || 0)); if (!n) return;
+      st.fmm = Math.round(n * 10) / 10; delete st.font;
+      const L = $('#prFontV'); if (L) L.textContent = mm(st.fmm);
+      for (const el of document.querySelectorAll('#prDlg [data-p="fmm"]')) if (el !== e.target) el.value = st.fmm;
+      for (const b of document.querySelectorAll('#prDlg [data-pr="fmm"]')) b.setAttribute('aria-pressed', String(b.dataset.v !== 'auto' && Math.abs(+b.dataset.v - st.fmm) < 0.05));
+    }
     else if (k === 'scale') st.scale = v === 'fill' ? 'fill' : +v;
     else st[k] = v;
     if (k === 'tb.project') P().doc.name = v;
@@ -70,13 +79,15 @@
       box.style.width = s.h > s.w ? `min(100%, calc((94vh - 120px) * ${(s.w / s.h).toFixed(4)}))` : '100%';
       box.innerHTML = ''; box.appendChild(s.el);
       const o = s.o, m = { color: 'màu', gray: 'thang xám', bw: 'đen trắng' }[o.mode];
-      $('#prInfo').textContent = `${o.paper} ${o.orient === 'port' ? 'dọc' : 'ngang'} · ${s.w} × ${s.h} mm · tỉ lệ 1:${s.N} · ${m}`;
+      const k = o.fmm / (X().FMM0[o.paper] || 2.5);
+      $('#prInfo').textContent = `${o.paper} ${o.orient === 'port' ? 'dọc' : 'ngang'} · ${s.w} × ${s.h} mm · tỉ lệ 1:${s.N} · ${m} · chữ ${mm(o.fmm)}` + (k > 1.6 ? ' · chữ lớn so với khổ, nên chọn khổ lớn hơn' : '');
     } catch (err) { box.innerHTML = `<p class="sub">Chưa dựng được bản xem trước: ${esc(err.message)}</p>`; console.error(err); }
   }
   async function onClick(e) {
     const b = e.target.closest('[data-pr]'); if (!b) return;
     const a = b.dataset.pr, E = X(), name = `${kind === 'plan' ? 'mat-bang' : 'mat-dung'}-${E.slug(E.project())}-${E.popt().paper}`;
     if (a === 'close') return $('#prDlg').close();
+    if (a === 'fmm') { const st = store(); if (b.dataset.v === 'auto') delete st.fmm; else st.fmm = +b.dataset.v; delete st.font; P().commit(true); $('#prForm').innerHTML = form(); return preview(); }
     if (a === 'penreset') { delete store().pens; P().commit(true); $('#prForm').innerHTML = form(); const det = $('#prForm details'); if (det) det.open = true; return preview(); }
     b.disabled = true; const t0 = b.textContent; b.textContent = 'Đang tạo…';
     try {

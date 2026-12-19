@@ -202,9 +202,13 @@ const PEN0 = { frame: 0.7, tb: 0.5, thin: 0.18, main: 0.7, lat: 0.45, micro: 0.2
 const PEN_NAMES = { frame: 'Khung bản vẽ', tb: 'Viền khung tên', thin: 'Kẻ trong khung tên', main: 'Ống chính (≥ 25 mm)', lat: 'Ống nhánh 16–21 mm', micro: 'Dây béc 4–8 mm', link: 'Dây nối béc', area: 'Viền vùng tưới', cover: 'Vùng phun', dim: 'Đường kích thước', plant: 'Tán cây', wall: 'Viền tường', level: 'Đường cao độ tầng' };
 const TB_NAMES = [['unit', 'Đơn vị thiết kế'], ['owner', 'Chủ đầu tư'], ['project', 'Công trình'], ['place', 'Địa điểm'], ['lead', 'Chủ trì'], ['drawn', 'Thiết kế'], ['check', 'Kiểm tra'], ['date', 'Ngày'], ['rev', 'Lần sửa'], ['note', 'Ghi chú']];
 const SHEET0 = { plan: { title: 'MẶT BẰNG BỐ TRÍ HỆ THỐNG TƯỚI', no: 'TT-01' }, elev: { title: 'MẶT ĐỨNG HỆ THỐNG TƯỚI', no: 'TT-02' } };
+// cỡ chữ in: chiều cao chữ ghi chú (mm), mặc định theo khổ giấy; chữ khác tỉ lệ theo (tiêu đề lớn hơn, nhãn nhỏ hơn)
+const FMM0 = { A4: 2, A3: 2.5, A2: 3 }, FMM_MIN = 1, FMM_MAX = 5;
+const fmmOf = o => { const d = FMM0[o.paper] || 2.5; let v = +o.fmm; if (!(v > 0)) v = d * ((+o.font || 100) / 100); return Math.round(Math.min(FMM_MAX, Math.max(FMM_MIN, v)) * 10) / 10; };
 function popt(over) {
   const d = P().doc, o = d.print || {};
   const r = Object.assign({ paper: 'A3', orient: 'land', scale: 0, mode: 'color', pen: 1, legend: true, params: true, font: 100 }, o, over || {});
+  r.fmm = fmmOf(r); r.fmmAuto = !(+o.fmm > 0) && !(over && +over.fmm > 0);
   r.pens = Object.assign({}, PEN0, o.pens || {});
   r.tb = Object.assign({ unit: '', owner: '', project: '', place: '', lead: '', drawn: '', check: '', date: '', rev: '', note: '' }, o.tb || {});
   if (!r.tb.project) r.tb.project = project();
@@ -216,15 +220,16 @@ function sheetLayout(o) {
   let [w, h] = PAPERS[o.paper] || PAPERS.A3; if (o.orient === 'port') [w, h] = [h, w];
   const mL = o.paper === 'A4' ? 15 : o.paper === 'A3' ? 20 : 25, m = o.paper === 'A4' ? 7 : 10;
   const fx = mL, fy = m, fw = w - mL - m, fh = h - 2 * m;
-  const f = (o.paper === 'A2' ? 1.15 : o.paper === 'A4' ? 0.8 : 1) * (+o.font || 100) / 100;
-  const tbH = o.paper === 'A4' ? 40 : o.paper === 'A3' ? 52 : 60;
-  const L = { w, h, frame: [fx, fy, fw, fh], f };
+  // f: hệ số chữ (chữ ghi chú 9,5·f px = fmm mm); k: so với cỡ chuẩn của khổ → khung tên, cột chú thích giãn theo chữ
+  const fmm = fmmOf(o), f = fmm * MM / 9.5, k = fmm / (FMM0[o.paper] || 2.5), kk = Math.max(0.85, k);
+  const tbH = Math.min((o.paper === 'A4' ? 40 : o.paper === 'A3' ? 52 : 60) * kk, fh * 0.5);
+  const L = { w, h, frame: [fx, fy, fw, fh], f, fmm, k };
   if (o.orient !== 'port') {
-    const cw = o.paper === 'A4' ? 74 : o.paper === 'A3' ? 100 : 122;
+    const cw = Math.min((o.paper === 'A4' ? 74 : o.paper === 'A3' ? 100 : 122) * kk, fw * 0.42);
     L.tb = [fx + fw - cw, fy + fh - tbH, cw, tbH];
     if (o.legend) { L.col = [fx + fw - cw, fy, cw, fh - tbH]; L.dwg = [fx, fy, fw - cw, fh]; } else L.dwg = [fx, fy, fw, fh - tbH];
   } else {
-    const bh = o.legend ? (o.paper === 'A4' ? 66 : o.paper === 'A3' ? 88 : 106) : tbH + 8, tw = Math.min(o.paper === 'A4' ? 96 : 125, fw * 0.55);
+    const bh = Math.min(o.legend ? (o.paper === 'A4' ? 66 : o.paper === 'A3' ? 88 : 106) * kk : tbH + 8, fh * 0.5), tw = Math.min((o.paper === 'A4' ? 96 : 125) * kk, fw * 0.6);
     L.tb = [fx + fw - tw, fy + fh - bh, tw, bh];
     if (o.legend) L.col = [fx, fy + fh - bh, fw - tw, bh];
     L.dwg = [fx, fy, fw, fh - bh];
@@ -256,7 +261,12 @@ function recolor(root, mode) {
     el.setAttribute(a, toHex([g, g, g]));
   }
 }
-function wrapT(t, maxW, fs) { const words = String(t || '').split(/\s+/), out = []; let cur = ''; const cw = fs * 0.53; for (const w0 of words) { const nx = cur ? cur + ' ' + w0 : w0; if (nx.length * cw > maxW && cur) { out.push(cur); cur = w0; } else cur = nx; } if (cur) out.push(cur); return out.length ? out : ['']; }
+// bề rộng ước lượng của chuỗi (px) theo cỡ chữ: chữ hoa, đậm rộng hơn
+const tW = (t, fs, b) => { let n = 0; for (const ch of String(t || '')) n += ch === ' ' ? 0.28 : /[0-9]/.test(ch) ? 0.58 : ch !== ch.toLowerCase() ? 0.7 : /[.,:;·|il]/.test(ch) ? 0.3 : 0.56; return n * fs * (b ? 1.07 : 1); };
+function wrapT(t, maxW, fs, b) { const words = String(t || '').split(/\s+/), out = []; let cur = ''; for (const w0 of words) { const nx = cur ? cur + ' ' + w0 : w0; if (tW(nx, fs, b) > maxW && cur) { out.push(cur); cur = w0; } else cur = nx; } if (cur) out.push(cur); return out.length ? out : ['']; }
+// cỡ chữ vừa ô: không vượt cỡ chuẩn, thu nhỏ khi ô hẹp (bề rộng và chiều cao, px)
+const fitFs = (t, fs, maxW, maxH, b) => Math.max(fs * 0.45, Math.min(fs, maxH, t ? maxW / Math.max(1e-6, tW(t, 1, b)) : fs));
+const fitCut = (t, mw, fs, b) => { t = String(t); if (tW(t, fs, b) <= mw) return t; while (t.length > 2 && tW(t + '…', fs, b) > mw) t = t.slice(0, -1); return t.trimEnd() + '…'; };
 const cutT = (s, n) => (s = String(s)).length > n ? s.slice(0, n - 1) + '…' : s;
 // khung tên kiểu hồ sơ thiết kế Việt Nam
 function titleBlock(x, y, w, h, f, o, sh, N) {
@@ -271,25 +281,29 @@ function titleBlock(x, y, w, h, f, o, sh, N) {
     { info: 1, wt: 1.15 }
   ];
   if (tb.note) rows.splice(5, 0, { k: 'GHI CHÚ', v: tb.note, wt: 1 });
-  const tw = rows.reduce((s, r) => s + r.wt, 0), lw = Math.min(26, w * 0.26);
+  const tw = rows.reduce((s, r) => s + r.wt, 0), lw = Math.min(Math.max(26, 26 * f * 9.5 / MM / 2.5), w * 0.34);
   let g = `<rect x="${X(x)}" y="${X(y)}" width="${X(w)}" height="${X(h)}" fill="#ffffff" stroke="#0f1d28" stroke-width="${X(pen.tb)}"/>`;
   let yy = y;
-  const lab = (t, tx, ty) => `<text x="${X(tx)}" y="${X(ty)}" font-size="${(6.5 * f).toFixed(2)}" fill="#526472" letter-spacing="0.2">${xml(t)}</text>`;
+  const ls = 6.5 * f, lab = (t, tx, ty, mw) => `<text x="${X(tx)}" y="${X(ty)}" font-size="${(mw ? fitFs(t, ls, X(mw), ls) : ls).toFixed(2)}" fill="#526472">${xml(t)}</text>`;
   for (const r of rows) {
     const rh = h * r.wt / tw;
     if (yy > y) g += `<path d="M${X(x)} ${X(yy)}H${X(x + w)}" stroke="#0f1d28" stroke-width="${X(pen.thin)}"/>`;
     if (r.sig) {
       const cells = [['CHỦ TRÌ', tb.lead], ['THIẾT KẾ', tb.drawn], ['KIỂM TRA', tb.check]], cw = w / 3;
-      cells.forEach(([k, v], i) => { const cx = x + i * cw; if (i) g += `<path d="M${X(cx)} ${X(yy)}V${X(yy + rh)}" stroke="#0f1d28" stroke-width="${X(pen.thin)}"/>`; g += lab(k, cx + 1.6, yy + 3.6 * f) + `<text x="${X(cx + cw / 2)}" y="${X(yy + rh - 2.2)}" text-anchor="middle" font-size="${(8.5 * f).toFixed(2)}" fill="#0f1d28">${xml(cutT(v || '', Math.floor(cw / (1.25 * f))))}</text>`; });
+      cells.forEach(([k, v], i) => { const cx = x + i * cw; if (i) g += `<path d="M${X(cx)} ${X(yy)}V${X(yy + rh)}" stroke="#0f1d28" stroke-width="${X(pen.thin)}"/>`; const fv = fitFs(v, 8.5 * f, X(cw - 3), X(rh) - ls * 1.6 - X(2.5)); g += lab(k, cx + 1.6, yy + 1 + ls / MM) + `<text x="${X(cx + cw / 2)}" y="${(X(yy + rh) - Math.max(X(1.2), fv * 0.3)).toFixed(2)}" text-anchor="middle" font-size="${fv.toFixed(2)}" fill="#0f1d28">${xml(v || '')}</text>`; });
     } else if (r.info) {
       const cells = [['TỈ LỆ', `1:${N}`], ['KHỔ', `${o.paper}`], ['NGÀY', tb.date], ['BẢN VẼ SỐ', sh.no + (tb.rev ? ` (${tb.rev})` : '')]], ws = [0.2, 0.17, 0.3, 0.33];
       let cx = x;
-      cells.forEach(([k, v], i) => { const cw = w * ws[i]; if (i) g += `<path d="M${X(cx)} ${X(yy)}V${X(yy + rh)}" stroke="#0f1d28" stroke-width="${X(pen.thin)}"/>`; g += lab(k, cx + 1.4, yy + 3.4 * f) + `<text x="${X(cx + cw / 2)}" y="${X(yy + rh - 1.8)}" text-anchor="middle" font-size="${((i === 3 ? 11 : 9) * f).toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(cutT(v || '', Math.floor(cw / (1.4 * f))))}</text>`; cx += cw; });
+      cells.forEach(([k, v], i) => { const cw = w * ws[i]; if (i) g += `<path d="M${X(cx)} ${X(yy)}V${X(yy + rh)}" stroke="#0f1d28" stroke-width="${X(pen.thin)}"/>`; const fv = fitFs(v, (i === 3 ? 11 : 9) * f, X(cw - 2.4), X(rh) - ls * 1.3 - X(1.6), 1); g += lab(k, cx + 1.4, yy + 0.8 + ls / MM) + `<text x="${X(cx + cw / 2)}" y="${(X(yy + rh) - Math.max(X(1), fv * 0.25)).toFixed(2)}" text-anchor="middle" font-size="${fv.toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(v || '')}</text>`; cx += cw; });
     } else {
-      g += `<path d="M${X(x + lw)} ${X(yy)}V${X(yy + rh)}" stroke="#0f1d28" stroke-width="${X(pen.thin)}"/>` + lab(r.k, x + 1.6, yy + rh / 2 + 1.1 * f);
-      const fs = (r.big ? 10.5 : 8.8) * f, L = wrapT(r.v || '', X(w - lw - 3), fs).slice(0, r.big ? 2 : 1), lh = fs * 1.15;
+      g += `<path d="M${X(x + lw)} ${X(yy)}V${X(yy + rh)}" stroke="#0f1d28" stroke-width="${X(pen.thin)}"/>` + lab(r.k, x + 1.6, yy + rh / 2 + ls * 0.35 / MM, lw - 2.4);
+      // giá trị: giữ cỡ chuẩn, xuống dòng (tối đa 2–3 dòng), thu nhỏ nếu ô vẫn chật
+      const mw = X(w - lw - 3), mh = X(rh) - X(1.2), nmax = r.big ? 3 : 2;
+      let fs = (r.big ? 10.5 : 8.8) * f, L;
+      for (let it = 0; it < 30; it++) { L = wrapT(r.v || '', mw, fs, r.b); if (L.length <= nmax && L.length * fs * 1.15 <= mh && L.every(t => tW(t, fs, r.b) <= mw)) break; fs *= 0.93; }
+      const lh = fs * 1.15;
       const y0 = X(yy + rh / 2) - (L.length - 1) * lh / 2 + fs * 0.35;
-      L.forEach((t, i) => { g += `<text x="${X(x + lw + 1.6)}" y="${(y0 + i * lh).toFixed(2)}" font-size="${fs.toFixed(2)}"${r.b ? ' font-weight="700"' : ''} fill="#0f1d28">${xml(i === L.length - 1 && (r.v || '').length > L.join(' ').length ? cutT(t, t.length) + '…' : t)}</text>`; });
+      L.forEach((t, i) => { g += `<text x="${X(x + lw + 1.6)}" y="${(y0 + i * lh).toFixed(2)}" font-size="${fs.toFixed(2)}"${r.b ? ' font-weight="700"' : ''} fill="#0f1d28">${xml(t)}</text>`; });
     }
     yy += rh;
   }
@@ -309,7 +323,7 @@ function flow(box, blocks, f) {
 function legendBlocks(kind, o, f, s) {
   const T = P(), X = v => v * MM, B = [], fs = 9 * f, rowH = 5.2 * f;
   const head = t => B.push({ h: 6.5 * f, draw: (x, y) => `<text x="${X(x)}" y="${X(y + 4)}" font-size="${(10.5 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(t)}</text>` });
-  const ent = (sym, t, c) => B.push({ h: rowH, draw: (x, y, w) => `${sym(X(x), X(y + rowH / 2 - 0.3))}<text x="${X(x + 13 * f)}" y="${X(y + rowH / 2 + 1)}" font-size="${fs.toFixed(2)}" fill="${c || '#0f1d28'}">${xml(cutT(t, Math.floor((w - 13 * f) / (1.8 * f))))}</text>` });
+  const ent = (sym, t, c) => B.push({ h: rowH, draw: (x, y, w) => `${sym(X(x), X(y + rowH / 2 - 0.3))}<text x="${X(x + 13 * f)}" y="${X(y + rowH / 2 + 1)}" font-size="${fs.toFixed(2)}" fill="${c || '#0f1d28'}">${xml(fitCut(t, X(w) - X(13 * f), fs))}</text>` });
   const penPx = t => { const p = C.PIPES[t] || C.PIPES.pe16; return X((p.group === 'micro' ? o.pens.micro : p.od >= 25 ? o.pens.main : o.pens.lat) * o.pen); };
   if (kind === 'plan') {
     head('CHÚ THÍCH');
@@ -403,8 +417,8 @@ function buildSheet(kind, pdf, over) {
   h += `<clipPath id="dclip"><rect x="${X(dx)}" y="${X(dy)}" width="${X(dw)}" height="${X(dh - titleH)}"/></clipPath><g clip-path="url(#dclip)" id="dwg">${dwg}</g>`;
   // tên bản vẽ dưới hình
   const ty = dy + dh - padIn - 2, tcx = dx + dw / 2, tt = `${sh.title}`;
-  const tWidth = Math.min(X(dw - 10), tt.length * 13.5 * f * 0.6);
-  h += `<text x="${X(tcx)}" y="${X(ty) - 9 * f}" text-anchor="middle" font-size="${(13.5 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(tt)}</text>`;
+  const fT = fitFs(tt, 13.5 * f, X(dw - 10), 13.5 * f, 1), tWidth = Math.min(X(dw - 10), tW(tt, fT, 1));
+  h += `<text x="${X(tcx)}" y="${X(ty) - 9 * f}" text-anchor="middle" font-size="${fT.toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(tt)}</text>`;
   h += `<path d="M${X(tcx) - tWidth / 2} ${X(ty) - 5.5 * f}h${tWidth}M${X(tcx) - tWidth / 2} ${X(ty) - 3.6 * f}h${tWidth}" stroke="#0f1d28" stroke-width="${X(0.35)}" fill="none"/>`;
   h += `<text x="${X(tcx)}" y="${X(ty) + 6 * f}" text-anchor="middle" font-size="${(9.5 * f).toFixed(2)}" fill="#0f1d28">TỈ LỆ 1:${N}</text>`;
   if (kind === 'plan') {
@@ -521,12 +535,12 @@ function sheetXML(sh) {
     });
     r += '</row>';
   });
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${sh.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : ''}<sheetFormatPr defaultRowHeight="16"/><cols>${sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${r}</sheetData>${sh.merges && sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.land ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${sh.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : ''}<sheetFormatPr defaultRowHeight="19.5"/><cols>${sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.round(w * 1.15 * 10) / 10}" customWidth="1"/>`).join('')}</cols><sheetData>${r}</sheetData>${sh.merges && sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.6" right="0.5" top="0.7" bottom="0.7" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.land ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
 }
 /* kiểu ô: 0 thường · 1 tiêu đề lớn · 2 đầu bảng · 3 chữ có viền · 4 số nguyên #,##0 · 5 số 0.00 · 6 tổng chữ đậm · 7 tổng số đậm · 8 ghi chú nghiêng · 9 nhãn đậm · 10 số 0.0 */
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.0"/></numFmts>
-<fonts count="5"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="15"/><color rgb="FF083554"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font><font><i/><sz val="10"/><color rgb="FF526472"/><name val="Arial"/></font></fonts>
+<fonts count="5"><font><sz val="13"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="13"/><color rgb="FF083554"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="13"/><name val="Times New Roman"/><family val="1"/></font><font><i/><sz val="13"/><color rgb="FF526472"/><name val="Times New Roman"/><family val="1"/></font></fonts>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0A62B5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F1F8"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB7C6D1"/></left><right style="thin"><color rgb="FFB7C6D1"/></right><top style="thin"><color rgb="FFB7C6D1"/></top><bottom style="thin"><color rgb="FFB7C6D1"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
@@ -554,12 +568,12 @@ function bomSheet(rows, title) {
   R.push([{ v: '', s: 3 }, { v: '', s: 3 }, { v: 'Nhân công lắp đặt (ước 25%)', s: 3 }, { v: '%', s: 3 }, { v: 25, s: 4 }, { v: '', s: 3 }, { f: `G${t}*E${t + 1}/100`, v: sum * 0.25, s: 4 }, { v: 'sửa tỉ lệ ở cột E', s: 3 }]);
   R.push([{ v: '', s: 3 }, { v: '', s: 3 }, { v: 'Thuế VAT', s: 3 }, { v: '%', s: 3 }, { v: 10, s: 4 }, { v: '', s: 3 }, { f: `(G${t}+G${t + 1})*E${t + 2}/100`, v: sum * 1.25 * 0.1, s: 4 }, { v: '', s: 3 }]);
   R.push([{ v: '', s: 6 }, { v: '', s: 6 }, { v: 'TỔNG CỘNG', s: 6 }, { v: '', s: 6 }, { v: '', s: 6 }, { v: '', s: 6 }, { f: `G${t}+G${t + 1}+G${t + 2}`, v: sum * 1.375, s: 7 }, { v: '', s: 6 }]);
-  return { name: 'Khối lượng', cols: [6, 13, 46, 8, 11, 14, 16, 40], rows: R, merges: ['A1:H1', 'A2:H2', 'A3:H3'], freeze: h0, heights: { 0: 24, [h0 - 1]: 30 } };
+  return { name: 'Khối lượng', cols: [6, 12, 44, 7, 10, 13, 15, 30], rows: R, merges: ['A1:H1', 'A2:H2', 'A3:H3'], freeze: h0, land: true, heights: { 0: 26, [h0 - 1]: 36 } };
 }
 function tableSheet(name, title, head, body, cols, fmt) {
   const R = [[{ v: title, s: 1 }], [{ v: project() + ' · ' + today(), s: 8 }], null, head.map(v => ({ v, s: 2 }))];
   for (const r of body) R.push(r.map((v, i) => ({ v, s: typeof v === 'number' ? (fmt && fmt[i]) || (v % 1 ? 5 : 4) : 3 })));
-  return { name, cols, rows: R, merges: [`A1:${colL(head.length - 1)}1`], freeze: 4, heights: { 0: 24, 3: 30 }, land: head.length > 7 };
+  return { name, cols, rows: R, merges: [`A1:${colL(head.length - 1)}1`], freeze: 4, heights: { 0: 26, 3: 36 }, land: head.length > 7 };
 }
 function planWorkbook() {
   const { doc, R, G, IRR } = P(), sheets = [bomSheet(bomRows().map(r => r), 'BẢNG TÍNH KHỐI LƯỢNG VẬT TƯ HỆ THỐNG TƯỚI')];
@@ -588,9 +602,10 @@ function planWorkbook() {
 const W_NS = 'xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
 const run = (t, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.c ? `<w:color w:val="${o.c}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr><w:t xml:space="preserve">${xml(t)}</w:t></w:r>`;
 const para = (t, o = {}) => `<w:p><w:pPr>${o.st ? `<w:pStyle w:val="${o.st}"/>` : ''}${o.al ? `<w:jc w:val="${o.al}"/>` : ''}${o.keep ? '<w:keepNext/>' : ''}</w:pPr>${Array.isArray(t) ? t.join('') : run(t, o)}</w:p>`;
+const W_USE = 16838 - 1701 - 1134;
 function wtable(head, body, widths, o = {}) {
-  const tw = widths.reduce((s, w) => s + w, 0);
-  const cell = (v, w, h, right) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${h ? '<w:shd w:val="clear" w:color="auto" w:fill="0A62B5"/>' : ''}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/>${right ? '<w:jc w:val="right"/>' : ''}</w:pPr>${run(v, h ? { b: 1, c: 'FFFFFF' } : o.boldLast && o._last ? { b: 1 } : {})}</w:p></w:tc>`;
+  const t0 = widths.reduce((s, w) => s + w, 0); widths = widths.map(w => Math.floor(w * W_USE / t0)); const tw = widths.reduce((s, w) => s + w, 0);
+  const cell = (v, w, h, right) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${h ? '<w:shd w:val="clear" w:color="auto" w:fill="0A62B5"/>' : ''}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40" w:line="252" w:lineRule="auto"/>${right ? '<w:jc w:val="right"/>' : ''}</w:pPr>${run(v, h ? { b: 1, c: 'FFFFFF' } : o.boldLast && o._last ? { b: 1 } : {})}</w:p></w:tc>`;
   const num = v => typeof v === 'number';
   let x = `<w:tbl><w:tblPr><w:tblW w:w="${tw}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:color="B7C6D1"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
   x += `<w:tr><w:trPr><w:tblHeader/></w:trPr>${head.map((h, i) => cell(h, widths[i], 1)).join('')}</w:tr>`;
@@ -602,17 +617,17 @@ function wpic(rid, svgRid, wCm, hCm, name) {
   const cx = Math.round(wCm * 360000), cy = Math.round(hCm * 360000), id = ++picId;
   return `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="${name}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}">${svgRid ? `<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="${svgRid}"/></a:ext></a:extLst>` : ''}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 }
-const DSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+const DSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/><w:szCs w:val="26"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="120" w:line="288" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
-<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/><w:spacing w:after="60"/></w:pPr><w:rPr><w:b/><w:color w:val="083554"/><w:sz w:val="36"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="0A62B5"/><w:sz w:val="28"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:i/><w:color w:val="526472"/><w:sz w:val="18"/></w:rPr></w:style></w:styles>`;
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/><w:spacing w:before="120" w:after="60"/></w:pPr><w:rPr><w:b/><w:caps/><w:color w:val="083554"/><w:sz w:val="26"/><w:szCs w:val="26"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="0A62B5"/><w:sz w:val="26"/><w:szCs w:val="26"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/><w:spacing w:before="60" w:after="200"/></w:pPr><w:rPr><w:i/><w:color w:val="526472"/><w:sz w:val="26"/><w:szCs w:val="26"/></w:rPr></w:style></w:styles>`;
 async function docx() {
   const Z = await lib('zip'), z = new Z(), media = [], { doc, IRR } = P();
   const plan = planSheet(false), sch = schSheet(false);
   const planPng = await png(plan.el, plan.W, plan.H, Math.min(2, 4200 / plan.W)), schPng = await png(sch.el, sch.w, sch.h, Math.min(2.5, 3000 / sch.w));
   media.push(['plan.png', planPng], ['plan.svg', ser(plan.el)], ['sch.png', schPng], ['sch.svg', ser(sch.el)]);
-  const usable = 26.7, rels = media.map((m, i) => `<Relationship Id="rIdM${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m[0]}"/>`).join('');
+  const usable = W_USE / 567, rels = media.map((m, i) => `<Relationship Id="rIdM${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m[0]}"/>`).join('');
   let b = para('THUYẾT MINH THIẾT KẾ HỆ THỐNG TƯỚI TỰ ĐỘNG', { st: 'Title' }) + para(project() + ' · ' + today(), { al: 'center', c: '526472' });
   b += para('1. Thông số chung', { st: 'Heading1' }) + wtable(['Hạng mục', 'Giá trị'], summary(), [4500, 10500]);
   b += para('2. Mặt bằng hệ thống', { st: 'Heading1' }) + wpic('rIdM1', 'rIdM2', usable * (plan.w >= plan.h ? 0.82 : 0.62), usable * (plan.w >= plan.h ? 0.82 : 0.62) * plan.h / plan.w, 'Mặt bằng') + para(`Hình 1. Mặt bằng hệ thống tưới, tỉ lệ 1:${plan.N} trên khổ ${plan.o.paper}`, { st: 'Caption' });
@@ -620,15 +635,15 @@ async function docx() {
   b += para('3. Sơ đồ nguyên lý', { st: 'Heading1' }) + wpic('rIdM3', 'rIdM4', sww, sh, 'Sơ đồ nguyên lý') + para('Hình 2. Sơ đồ nguyên lý: nguồn nước – bơm – lọc – van khu – đường ống – béc', { st: 'Caption' });
   const rows = bomRows(), tot = rows.reduce((s, r) => s + r.qty * r.price, 0);
   b += para('4. Bảng tính khối lượng vật tư', { st: 'Heading1' }) + wtable(['STT', 'Nhóm', 'Tên vật tư', 'ĐVT', 'SL', 'Đơn giá (đ)', 'Thành tiền (đ)'],
-    rows.map((r, i) => [i + 1, r.group, r.name, r.unit, r.qty, r.price, r.qty * r.price]).concat([['', '', 'Cộng vật tư (giá tham khảo)', '', '', '', tot]]), [600, 1500, 6200, 900, 1000, 1900, 2300], { boldLast: 1 });
+    rows.map((r, i) => [i + 1, r.group, r.name, r.unit, r.qty, r.price, r.qty * r.price]).concat([['', '', 'Cộng vật tư (giá tham khảo)', '', '', '', tot]]), [850, 1500, 5700, 900, 1100, 1900, 2300], { boldLast: 1 });
   if (IRR && IRR.areas.length) b += para('5. Vùng tưới và thời gian tưới', { st: 'Heading1' }) + wtable(['Vùng', 'Cây trồng', 'Diện tích (m²)', 'Số béc', 'Cường độ (mm/h)', 'Nhu cầu (mm/ngày)', 'Thời gian (phút)'],
     IRR.areas.map(a => [a.name, (doc.areas.find(x => x.id === a.id) || {}).plant || '', +a.A.toFixed(1), a.n, +a.rate.toFixed(1), +(+a.need).toFixed(1), a.minutes ? Math.round(a.minutes) : '–']), [3000, 3000, 1800, 1200, 2000, 2200, 2200]);
   b += para('6. Béc tưới theo loại', { st: 'Heading1' }) + wtable(['Loại béc', 'Kiểu tưới', 'Số lượng', 'Đang chạy', 'Tổng L/h', 'Áp thấp – cao (bar)', 'Đủ áp'],
     emitterGroups().map(g => [g.sp.name, C.PATTERNS[g.sp.pat] || '', g.n, g.on, +g.q.toFixed(1), g.on ? `${fm(g.Pmin / BAR, 2)} – ${fm(g.Pmax / BAR, 2)}` : '–', `${g.ok}/${g.on}`]), [5200, 2200, 1200, 1300, 1400, 2300, 1300]);
   const w = warnings();
   b += para('7. Lưu ý kỹ thuật', { st: 'Heading1' }) + (w.length ? w.map(x => para([run(({ bad: 'Lỗi: ', warn: 'Lưu ý: ', info: 'Thông tin: ' })[x.lvl], { b: 1 }), run(x.text)])).join('') : para('Không có cảnh báo thủy lực.'));
-  b += para('Thông số thiết bị và đơn giá là giá trị tham khảo; kiểm tra lại theo catalogue hãng và báo giá thực tế trước khi thi công.', { i: 1, c: '526472', sz: 18 });
-  const body = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W_NS}><w:body>${b}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="425" w:footer="425" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  b += para('Thông số thiết bị và đơn giá là giá trị tham khảo; kiểm tra lại theo catalogue hãng và báo giá thực tế trước khi thi công.', { i: 1, c: '526472' });
+  const body = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W_NS}><w:body>${b}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   z.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="svg" ContentType="image/svg+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`);
   z.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`);
   z.file('docProps/core.xml', core(project()));
@@ -727,5 +742,5 @@ document.addEventListener('input', e => { if (e.target.id === 'exName' && P()) P
 document.addEventListener('plan:calc', () => { const el = $('#exName'); if (el && document.activeElement !== el && P()) el.value = P().doc.name || ''; });
 
 dl();
-window.TuoiExport = { image4k, save, planSheet, elevSheet, buildSheet, sheetPdf, popt, sheetLayout, PAPERS, PEN0, PEN_NAMES, TB_NAMES, SHEET0, SCALES_ALL, slug, project, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
+window.TuoiExport = { FMM0, FMM_MIN, FMM_MAX, image4k, save, planSheet, elevSheet, buildSheet, sheetPdf, popt, sheetLayout, PAPERS, PEN0, PEN_NAMES, TB_NAMES, SHEET0, SCALES_ALL, slug, project, schSheet, planWorkbook, docx, fullPdf, xlsx, bomRows, quickRows, summary, ser, lib };
 })();
