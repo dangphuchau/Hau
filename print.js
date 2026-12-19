@@ -20,13 +20,24 @@
         ${sel('paper', [['A4', 'A4 (297 × 210)'], ['A3', 'A3 (420 × 297)'], ['A2', 'A2 (594 × 420)']], o.paper, 'Khổ giấy')}
         ${sel('orient', [['land', 'Ngang'], ['port', 'Dọc']], o.orient, 'Hướng giấy')}
         ${sel('scale', scales, o.scale || 0, 'Tỉ lệ', 'Tự động: chọn tỉ lệ chuẩn lớn nhất mà hình vẫn vừa khung')}
-        ${sel('mode', [['color', 'In màu'], ['gray', 'Thang xám'], ['bw', 'Đen trắng (nét đen)']], o.mode, 'Màu in')}
+        ${sel('mode', [['sys', 'Nổi bật hệ thống (thiết bị đen, nền xám)'], ['color', 'In màu'], ['gray', 'Thang xám'], ['bw', 'Đen trắng (nét đen)']], o.mode, 'Màu in', 'Nổi bật hệ thống: ống, phụ kiện, béc, thiết bị in đen và vẽ trên cùng; tường, vùng, cây in xám nhạt')}
         <label class="w2" title="Phông chữ cho toàn bộ chữ trên tờ in, PDF, SVG">Phông chữ<select data-p="ff" class="ffsel" style="font-family:${E.FONTS[o.ff][1]}">${Object.entries(E.FONTS).map(([k, f]) => `<option value="${k}" style="font-family:'${f[1]}'"${k === o.ff ? ' selected' : ''}>${f[0]}</option>`).join('')}</select></label>
         <label>Độ đậm nét <span class="prv" id="prPenV">${Math.round(o.pen * 100)}%</span><input type="range" min="0.6" max="1.6" step="0.05" data-p="pen" value="${o.pen}"></label>
         <label title="Chiều cao chữ ghi chú trên giấy in; tiêu đề, khung tên, chú thích tỉ lệ theo">Cỡ chữ in <span class="prv" id="prFontV">${mm(o.fmm)}${o.fmmAuto ? ' (theo khổ)' : ''}</span><input type="range" min="${E.FMM_MIN}" max="${E.FMM_MAX}" step="0.1" data-p="fmm" value="${o.fmm}"></label>
         <div class="prfs" role="group" aria-label="Cỡ chữ chuẩn"><span>Chữ chuẩn:</span>${[1, 1.8, 2.5, 3.5, 5].map(v => `<button type="button" data-pr="fmm" data-v="${v}" aria-pressed="${!o.fmmAuto && Math.abs(o.fmm - v) < 0.05}">${mm(v)}</button>`).join('')}<button type="button" data-pr="fmm" data-v="auto" aria-pressed="${o.fmmAuto}" title="A4: 2 mm · A3: 2,5 mm · A2: 3 mm">Theo khổ</button><input type="number" min="${E.FMM_MIN}" max="${E.FMM_MAX}" step="0.1" data-p="fmm" value="${o.fmm}" aria-label="Cỡ chữ (mm)"><em>mm</em></div>
+        <label class="chk"><input type="checkbox" data-p="tbOn"${o.tbOn !== false ? ' checked' : ''}> Khung tên</label>
         <label class="chk"><input type="checkbox" data-p="legend"${o.legend ? ' checked' : ''}> Cột chú thích</label>
         <label class="chk"><input type="checkbox" data-p="params"${o.params ? ' checked' : ''}> Thông số chính</label>
+      </div></fieldset>
+      <fieldset${kind !== 'plan' ? ' disabled' : ''}><legend>Thể hiện hệ thống (mặt bằng)</legend><div class="prg">
+        ${sel('sym', [['std', 'Ký hiệu quy ước TCVN/ISO'], ['real', 'Hình phụ kiện thật theo vật liệu']], o.sym, 'Ký hiệu', 'Ký hiệu một nét theo TCVN 4036, ISO 4067-1, ISO 14617-8; phóng to không theo tỉ lệ để nổi bật, tường giữ tỉ lệ thật')}
+        <label title="Ký hiệu thiết bị, béc, phụ kiện phóng to bao nhiêu lần so với cỡ chuẩn (không theo tỉ lệ bản vẽ)">Phóng ký hiệu <span class="prv" id="prSymV">${(+o.symK).toFixed(1).replace('.', ',')}×</span><input type="range" min="1" max="3" step="0.1" data-p="symK" value="${o.symK}"></label>
+        ${sel('tags', [['leader', 'Mũi tên dẫn ra lề bản vẽ'], ['inline', 'Nhãn ngay cạnh ký hiệu'], ['none', 'Không ghi chú']], o.tags, 'Ghi chú thiết bị')}
+        ${sel('cover', [['line', 'Chỉ đường viền nét đứt'], ['fill', 'Tô nhạt'], ['off', 'Ẩn']], o.cover, 'Vùng phun')}
+        ${sel('dimSt', [['arrow', 'Mũi tên'], ['tick', 'Gạch chéo (kiến trúc)']], o.dimSt, 'Đầu đường kích thước')}
+        <label class="chk"><input type="checkbox" data-p="plen"${o.plen !== false ? ' checked' : ''}> Chiều dài từng đoạn ống</label>
+      </div></fieldset>
+      <fieldset><legend>Tên bản vẽ</legend><div class="prg">
         ${txt('s.title', sh.title, 'Tên bản vẽ')}${txt('s.no', sh.no, 'Bản vẽ số')}
       </div></fieldset>
       <fieldset><legend>Khung tên</legend><div class="prg">
@@ -68,6 +79,7 @@
       for (const b of document.querySelectorAll('#prDlg [data-pr="fmm"]')) b.setAttribute('aria-pressed', String(b.dataset.v !== 'auto' && Math.abs(+b.dataset.v - st.fmm) < 0.05));
     }
     else if (k === 'scale') st.scale = v === 'fill' ? 'fill' : +v;
+    else if (k === 'symK') { st.symK = +v; const L = $('#prSymV'); if (L) L.textContent = (+v).toFixed(1).replace('.', ',') + '×'; }
     else st[k] = v;
     if (k === 'tb.project') P().doc.name = v;
     P().commit(true);
@@ -80,7 +92,7 @@
       s.el.setAttribute('width', '100%'); s.el.removeAttribute('height'); s.el.style.aspectRatio = `${s.w} / ${s.h}`;
       box.style.width = s.h > s.w ? `min(100%, calc((94vh - 120px) * ${(s.w / s.h).toFixed(4)}))` : '100%';
       box.innerHTML = ''; box.appendChild(s.el);
-      const o = s.o, m = { color: 'màu', gray: 'thang xám', bw: 'đen trắng' }[o.mode];
+      const o = s.o, m = { sys: 'nổi bật hệ thống', color: 'màu', gray: 'thang xám', bw: 'đen trắng' }[o.mode];
       const k = o.fmm / (X().FMM0[o.paper] || 2.5);
       $('#prInfo').textContent = `${o.paper} ${o.orient === 'port' ? 'dọc' : 'ngang'} · ${s.w} × ${s.h} mm · tỉ lệ 1:${s.N} · ${m} · chữ ${mm(o.fmm)}` + (k > 1.6 ? ' · chữ lớn so với khổ, nên chọn khổ lớn hơn' : '');
     } catch (err) { box.innerHTML = `<p class="sub">Chưa dựng được bản xem trước: ${esc(err.message)}</p>`; console.error(err); }

@@ -221,7 +221,7 @@ nav.tabs a:hover:not([aria-current]){background:rgba(255,255,255,.08)}
 #cad .nodesel{fill:none;stroke:var(--acc);stroke-width:2}
 #cad .draft{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:6 4}
 #cad .dim path{stroke:var(--mut);stroke-width:1}#cad .dim text{font:12px "Be Vietnam Pro",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
-#cad .dim.sel path{stroke:var(--acc)}
+#cad .dim.sel path{stroke:var(--acc)}#cad .dima{fill:var(--mut);stroke:none}#cad .dim.sel .dima{fill:var(--acc)}#cad .wdim.op .dima{fill:light-dark(#2b7fb0,#6cc0ee)}#cad .dimhit{cursor:text}#cad .dimhit:hover text{fill:var(--acc);text-decoration:underline}
 #cad .note text{font:italic 13px "Be Vietnam Pro",system-ui,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 #cad .note.sel text{fill:var(--acc)}
 .cadstat{position:absolute;left:8px;bottom:8px;font-size:12px;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:4px 8px;border-radius:6px;color:var(--mut);pointer-events:none;font-variant-numeric:tabular-nums}
@@ -714,6 +714,7 @@ button[aria-pressed=true],.libbar button[aria-pressed=true]{background:linear-gr
 <script src="materials.js"></script>
 <script src="house.js"></script>
 <script src="scene.js"></script>
+<script src="symbols.js"></script>
 <script src="plan.js"></script>
 <script src="sceneui.js"></script>
 <script src="elevation.js"></script>

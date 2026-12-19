@@ -198,6 +198,9 @@
   add(C.TIMERS, {
     orbBuddy:     tm('Orbit', 'Mỹ', 'Orbit Buddy timer vòi 1 cửa (pin 9V)', { power: 'pin 9V', valve: 'built-in', tap: true, prog: 1, starts: 4, feat: ['Gắn vòi', 'Núm xoay, màn hình số'], price: 900000 }),
     orbBuddy2:    tm('Orbit', 'Mỹ', 'Orbit Buddy II timer vòi 2 cửa (pin)', { zones: 2, power: 'pin AA', valve: 'built-in', tap: true, prog: 2, starts: 4, rain: true, feat: ['2 đầu ra độc lập', 'Gắn vòi', 'Hoãn mưa'], price: 1400000 }),
+    orbBhyve2:    tm('Orbit', 'Mỹ', 'Orbit B-hyve XD timer vòi 2 cổng (Bluetooth)', { zones: 2, power: 'pin AA', valve: 'built-in', tap: true, wifi: true, prog: 4, starts: 4, rain: true, seasonal: true, feat: ['2 cổng ra, mỗi cổng lịch riêng', 'App B-hyve qua Bluetooth (Wi-Fi khi có hub)', 'Hoãn mưa, theo thời tiết'], price: 1900000 }),
+    orb2port:     tm('Orbit', 'Mỹ', 'Orbit timer vòi điện tử 2 cổng (pin AA)', { zones: 2, power: 'pin AA', valve: 'built-in', tap: true, prog: 2, starts: 4, rain: true, feat: ['2 cổng ra độc lập', 'Màn hình số, nút bấm', 'Chạy tay, hoãn mưa'], price: 1250000 }),
+    orbBhyve4:    tm('Orbit', 'Mỹ', 'Orbit B-hyve XD timer vòi 4 cổng (Bluetooth)', { zones: 4, power: 'pin AA', valve: 'built-in', tap: true, wifi: true, prog: 4, starts: 4, rain: true, seasonal: true, feat: ['4 cổng ra', 'App B-hyve', 'Theo thời tiết'], price: 2600000 }),
     gal9001bt:    tm('Galcon', 'Israel', 'Galcon 9001BT timer vòi Bluetooth', { power: 'pin 9V', valve: 'built-in', tap: true, prog: 1, starts: 4, feat: ['Gắn vòi', 'App Galcon Bluetooth'], price: 1900000 }),
     gal7101:      tm('Galcon', 'Israel', 'Galcon 7101D gắn van 1 khu, pin 9V', { power: 'pin 9V', valve: '9V latching', prog: 1, starts: 4, feat: ['Lắp ngay trên van', 'Chống nước'], price: 2000000 }),
     galDC4:       tm('Galcon', 'Israel', 'Galcon DC-4S 4 khu, pin 9V', { zones: 4, prog: 4, starts: 4, power: 'pin 9V', valve: '9V latching', rain: true, feat: ['Không cần điện lưới', 'Ngoài trời'], price: 4200000 }),

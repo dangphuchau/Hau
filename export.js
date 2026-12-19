@@ -194,7 +194,7 @@ function rgba(el) {
     if (v === 'transparent') el.remove();
   }
 }
-function standalone(root, map, k, pdf) {
+function standalone(root, map, k, pdf, post) {
   for (const [sel, st] of map) for (const el of root.querySelectorAll(sel)) for (const [a, v] of Object.entries(st)) if (a === 'halo') el.dataset.halo = 1; else el.setAttribute(a, v);
   for (const el of root.querySelectorAll('[style]')) {
     for (const d of el.getAttribute('style').split(';')) { const [a, v] = d.split(':').map(s => s && s.trim()); if (a && v) el.setAttribute(a, unvar(v).replace(/px$/, '')); }
@@ -207,6 +207,7 @@ function standalone(root, map, k, pdf) {
     el.removeAttribute('vector-effect');
   }
   for (const el of root.querySelectorAll('[fill],[stroke]')) rgba(el);
+  if (post) post(root);
   for (const el of root.querySelectorAll('title')) el.remove();
   for (const el of root.querySelectorAll('[data-halo]')) {
     const h = el.cloneNode(true);
@@ -226,7 +227,8 @@ const ser = el => '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer
 const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420] };
 const SCALES_ALL = [5, 10, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000];
 // độ dày nét in (mm), theo thói quen bản vẽ kỹ thuật: khung, ống chính đậm; ống nhánh vừa; dây, kích thước, vùng phun mảnh
-const PEN0 = { frame: 0.7, tb: 0.5, thin: 0.18, main: 0.7, lat: 0.45, micro: 0.25, link: 0.15, area: 0.3, cover: 0.1, dim: 0.15, plant: 0.13, wall: 0.35, level: 0.18 };
+// nét mảnh để không lấp hình dạng ký hiệu (ống chính 0,5 · nhánh 0,35 · dây béc 0,2; nền, kích thước 0,09–0,25)
+const PEN0 = { frame: 0.5, tb: 0.35, thin: 0.13, main: 0.5, lat: 0.35, micro: 0.2, link: 0.13, area: 0.18, cover: 0.09, dim: 0.13, plant: 0.1, wall: 0.25, level: 0.13 };
 const PEN_NAMES = { frame: 'Khung bản vẽ', tb: 'Viền khung tên', thin: 'Kẻ trong khung tên', main: 'Ống chính (≥ 25 mm)', lat: 'Ống nhánh 16–21 mm', micro: 'Dây béc 4–8 mm', link: 'Dây nối béc', area: 'Viền vùng tưới', cover: 'Vùng phun', dim: 'Đường kích thước', plant: 'Tán cây', wall: 'Viền tường', level: 'Đường cao độ tầng' };
 const TB_NAMES = [['unit', 'Đơn vị thiết kế'], ['owner', 'Chủ đầu tư'], ['project', 'Công trình'], ['place', 'Địa điểm'], ['lead', 'Chủ trì'], ['drawn', 'Thiết kế'], ['check', 'Kiểm tra'], ['date', 'Ngày'], ['rev', 'Lần sửa'], ['note', 'Ghi chú']];
 const SHEET0 = { plan: { title: 'MẶT BẰNG BỐ TRÍ HỆ THỐNG TƯỚI', no: 'TT-01' }, elev: { title: 'MẶT ĐỨNG HỆ THỐNG TƯỚI', no: 'TT-02' } };
@@ -235,7 +237,7 @@ const FMM0 = { A4: 2, A3: 2.5, A2: 3 }, FMM_MIN = 1, FMM_MAX = 5;
 const fmmOf = o => { const d = FMM0[o.paper] || 2.5; let v = +o.fmm; if (!(v > 0)) v = d * ((+o.font || 100) / 100); return Math.round(Math.min(FMM_MAX, Math.max(FMM_MIN, v)) * 10) / 10; };
 function popt(over) {
   const d = P().doc, o = d.print || {};
-  const r = Object.assign({ paper: 'A3', orient: 'land', scale: 0, mode: 'color', pen: 1, legend: true, params: true, font: 100 }, o, over || {});
+  const r = Object.assign({ paper: 'A3', orient: 'land', scale: 0, mode: 'sys', pen: 1, legend: true, params: true, font: 100, tbOn: true, sym: 'std', symK: 1.5, tags: 'leader', cover: 'line', plen: true, dimSt: 'arrow' }, o, over || {});
   r.ff = ffKey(r.ff); r.fmm = fmmOf(r); r.fmmAuto = !(+o.fmm > 0) && !(over && +over.fmm > 0);
   r.pens = Object.assign({}, PEN0, o.pens || {});
   r.tb = Object.assign({ unit: '', owner: '', project: '', place: '', lead: '', drawn: '', check: '', date: '', rev: '', note: '' }, o.tb || {});
@@ -252,6 +254,12 @@ function sheetLayout(o) {
   const fmm = fmmOf(o), f = fmm * MM / 9.5, k = fmm / (FMM0[o.paper] || 2.5), kk = Math.max(0.85, k);
   const tbH = Math.min((o.paper === 'A4' ? 40 : o.paper === 'A3' ? 52 : 60) * kk, fh * 0.5);
   const L = { w, h, frame: [fx, fy, fw, fh], f, fmm, k };
+  if (o.tbOn === false) { // không khung tên: hình vẽ chiếm cả khung; chú thích (nếu bật) là cột hẹp bên phải / dải dưới
+    if (!o.legend) L.dwg = [fx, fy, fw, fh];
+    else if (o.orient !== 'port') { const cw = Math.min((o.paper === 'A4' ? 62 : o.paper === 'A3' ? 84 : 100) * kk, fw * 0.36); L.col = [fx + fw - cw, fy, cw, fh]; L.dwg = [fx, fy, fw - cw, fh]; }
+    else { const bh = Math.min((o.paper === 'A4' ? 56 : 74) * kk, fh * 0.4); L.col = [fx, fy + fh - bh, fw, bh]; L.dwg = [fx, fy, fw, fh - bh]; }
+    return L;
+  }
   if (o.orient !== 'port') {
     const cw = Math.min((o.paper === 'A4' ? 74 : o.paper === 'A3' ? 100 : 122) * kk, fw * 0.42);
     L.tb = [fx + fw - cw, fy + fh - tbH, cw, tbH];
@@ -275,9 +283,11 @@ const hexRGB = c => { let m = String(c).trim(); if (/^#[0-9a-f]{3}$/i.test(m)) m
 const toHex = v => '#' + v.map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
 const NAMED = { white: '#ffffff', black: '#000000', none: null };
 // in thang xám hoặc đen trắng: nét màu thành đen, mảng màu thành xám nhạt theo độ sáng
-function recolor(root, mode) {
+function recolor(root, mode, skip) {
   if (mode === 'color') return;
+  if (mode === 'sys') mode = 'bw';
   for (const el of root.querySelectorAll('*')) for (const a of ['fill', 'stroke', 'stop-color']) {
+    if (skip && skip.contains(el)) continue;
     let v = el.getAttribute(a); if (!v || v === 'none' || v.startsWith('url(')) continue;
     if (NAMED[v] !== undefined) v = NAMED[v]; if (!v) continue;
     const c = hexRGB(v); if (!c) continue;
@@ -287,6 +297,28 @@ function recolor(root, mode) {
     else if (a === 'stroke' || el.tagName === 'text') g = l > 0.93 ? 255 : 0;
     else g = l > 0.93 ? 255 : l < 0.2 ? 0 : 150 + l * 95;
     el.setAttribute(a, toHex([g, g, g]));
+  }
+}
+// in "nổi bật hệ thống": ống, phụ kiện, béc, thiết bị màu đen (vẽ trên cùng); kích thước, ghi chú xám đậm;
+// tường, vùng, cây, minh họa xám nhạt dần theo độ sáng gốc → nhìn rõ thiết bị, không bị vật khác che
+function toneSys(root) {
+  const SYS = '.sys,.fit,.it,[data-t="pipe"],[data-t="item"],.rise', ANN = '.ann,.dim,.wdim,.plen2,.co';
+  for (const el of root.querySelectorAll('*')) {
+    const S = el.closest(SYS), A = !S && el.closest(ANN), tx = el.tagName === 'text' || el.tagName === 'tspan';
+    for (const a of ['fill', 'stroke', 'stop-color']) {
+      let v = el.getAttribute(a); if (!v || v === 'none' || v.startsWith('url(')) continue;
+      if (NAMED[v] !== undefined) v = NAMED[v]; if (!v) continue;
+      const c = hexRGB(v); if (!c) continue;
+      const l = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+      let g;
+      if (S) g = a === 'stroke' ? (l > 0.93 ? 255 : 0) : (l > 0.85 ? 255 : 0);
+      else if (A) g = l > 0.93 ? 255 : a === 'stroke' ? 38 : 26;
+      else if (tx) g = l > 0.93 ? 255 : 107;
+      else if (a === 'stroke') g = l > 0.97 ? 255 : Math.min(205, 125 + l * 100);
+      else g = l > 0.97 ? 255 : 214 + l * 36;
+      el.setAttribute(a, toHex([g, g, g]));
+    }
+    if (!S && !A && el.getAttribute('fill-opacity') && +el.getAttribute('fill-opacity') > 0.5 && el.tagName !== 'text') el.setAttribute('fill-opacity', '0.5');
   }
 }
 // bề rộng ước lượng của chuỗi (px) theo cỡ chữ: chữ hoa, đậm rộng hơn
@@ -362,7 +394,28 @@ function legendBlocks(kind, o, f, s) {
   const head = t => B.push({ head: 1, h: 6.5 * f, draw: (x, y) => `<text x="${X(x)}" y="${X(y + 4)}" font-size="${(10.5 * f).toFixed(2)}" font-weight="700" fill="#0f1d28">${xml(t)}</text>` });
   const ent = (sym, t, c) => B.push({ h: rowH, draw: (x, y, w) => `${sym(X(x), X(y + rowH / 2 - 0.3))}<text x="${X(x + 13 * f)}" y="${X(y + rowH / 2 + 1)}" font-size="${fs.toFixed(2)}" fill="${c || '#0f1d28'}">${xml(fitCut(t, X(w) - X(13 * f), fs))}</text>` });
   const penPx = t => { const p = C.PIPES[t] || C.PIPES.pe16; return X((p.group === 'micro' ? o.pens.micro : p.od >= 25 ? o.pens.main : o.pens.lat) * o.pen); };
-  if (kind === 'plan') {
+  const SY = kind === 'plan' && o.sym !== 'real' && window.TuoiSym, mono = o.mode === 'sys' || o.mode === 'bw';
+  if (kind === 'plan' && SY) {
+    head('CHÚ THÍCH KÝ HIỆU');
+    B.push({ h: 4 * f, draw: (x, y, w) => `<text x="${X(x)}" y="${X(y + 2.6 * f)}" font-size="${(6.5 * f).toFixed(2)}" fill="#526472">${xml(fitCut('Theo ' + SY.STD, X(w), 6.5 * f))}</text>` });
+    const pls = pipeLengths(), sk = (0.85 * f).toFixed(3);
+    if (pls.length) { head('Ống'); for (const x of pls.slice(0, 10)) ent((sx, sy) => `<path d="M${sx} ${sy}h${X(10 * f)}" stroke="${mono ? '#000' : T.pipeCol(x.t)}" stroke-width="${penPx(x.t).toFixed(2)}" stroke-linecap="butt"${x.p.group === 'micro' ? ` stroke-dasharray="${X(1.2)} ${X(0.8)}"` : ''}/>`, `${x.p.name.replace(/^Ống |^Dây /, '')} — ${fm(x.L, 1)} m`); }
+    const used = new Set((T.FITS || []).map(q => q.link ? 'link' : q.kind));
+    const FK = [['tee', 'Tê (chấm đậm tại nút)'], ['elbow', 'Co 90°'], ['cap', 'Bịt cuối ống'], ['reducer', 'Nối giảm (đầu to → nhỏ)'], ['coupling', 'Nối thẳng'], ['male', 'Nối ren ngoài/trong'], ['valve', 'Van khóa trên ống'], ['link', 'Khởi thủy / tê ren gắn dây béc']];
+    const fk = FK.filter(([k]) => used.has(k) || k === 'tee' || k === 'cap');
+    if (fk.length) { head('Phụ kiện ống'); for (const [k, t] of fk) ent((sx, sy) => `<path d="M${sx} ${sy}h${X(9 * f)}" stroke="#000" stroke-width="${X(0.3)}"/><g transform="translate(${(sx + X(4.5 * f)).toFixed(2)} ${sy.toFixed(2)}) scale(${sk})">${SY.fit({ kind: k === 'link' ? 'tee' : k, link: k === 'link', dirs: [{ v: [1, 0, 0] }, { v: [-1, 0, 0] }] })}</g>`, t); }
+    ent((sx, sy) => `<g transform="translate(${(sx + X(4.5 * f)).toFixed(2)} ${sy.toFixed(2)}) scale(${sk})">${SY.fit({ kind: 'riser', dirs: [{ v: [0, 0, 1] }] })}</g><g transform="translate(${(sx + X(9 * f)).toFixed(2)} ${sy.toFixed(2)}) scale(${sk})">${SY.fit({ kind: 'riser', dirs: [{ v: [0, 0, -1] }] })}</g>`, 'Ống đứng đi lên (·) / đi xuống (×)');
+    const eg = emitterGroups();
+    if (eg.length) { head('Béc tưới'); for (const g of eg.slice(0, 12)) ent((sx, sy) => `<g transform="translate(${(sx + X(4.5 * f)).toFixed(2)} ${sy.toFixed(2)}) scale(${sk})">${SY.em(g.sp, { arc: g.sp.arc || 360, rot: 0 })}</g>`, `${g.n} × ${g.sp.name}${g.sp.r && !g.sp.inline ? ` · R ${fm(g.sp.r, 1)} m` : ''}`); }
+    const dv = devices();
+    if (dv.length) { head('Thiết bị'); for (const x of dv.slice(0, 14)) ent((sx, sy) => `<g transform="translate(${(sx + X(4.5 * f)).toFixed(2)} ${sy.toFixed(2)}) scale(${(0.7 * f).toFixed(3)})">${SY.dev(x.kind, x.it)}</g>`, `${x.n} × ${DEVN[x.kind] || x.kind}`); }
+    head('Ký hiệu khác');
+    if (o.cover !== 'off') ent((sx, sy) => `<circle cx="${sx + X(4.5 * f)}" cy="${sy}" r="${X(2 * f)}" fill="${o.cover === 'line' ? 'none' : '#d9d9d9'}" stroke="#8c8c8c" stroke-width="${X(o.pens.cover * o.pen)}" stroke-dasharray="${X(1.2)} ${X(0.8)}"/>`, 'Vùng phun theo bán kính thực');
+    ent((sx, sy) => `<rect x="${sx}" y="${sy - X(1.6 * f)}" width="${X(9 * f)}" height="${X(3.2 * f)}" fill="#efefef" stroke="#999" stroke-width="${X(o.pens.area * o.pen)}" stroke-dasharray="${X(1.6)} ${X(1)}"/>`, 'Vùng tưới, tường, cây: nét xám (theo tỉ lệ thật)');
+    ent((sx, sy) => `<path d="M${sx} ${sy}h${X(10 * f)}" stroke="#111" stroke-width="${X(o.pens.link * o.pen)}" stroke-dasharray="${X(0.9)} ${X(0.6)}"/>`, 'Dây nối béc 4/7, 6/8 mm');
+    if (T.doc.items.some(i => i.kind === 'timer')) ent((sx, sy) => `<path d="M${sx} ${sy}h${X(10 * f)}" stroke="#000" stroke-width="${X(0.2)}" stroke-dasharray="${X(0.6)} ${X(1)}"/>`, 'Dây điều khiển van');
+    B.push({ h: rowH, draw: (x, y, w) => `<text x="${X(x)}" y="${X(y + 3)}" font-size="${(6.5 * f).toFixed(2)}" fill="#526472">${xml(fitCut(`Ký hiệu hệ thống phóng ${fm(+o.symK || 1.5, 1)}× để dễ đọc, không theo tỉ lệ`, X(w), 6.5 * f))}</text>` });
+  } else if (kind === 'plan') {
     head('CHÚ THÍCH');
     const pls = pipeLengths();
     if (pls.length) { head('Ống'); for (const x of pls.slice(0, 10)) ent((sx, sy) => `<path d="M${sx} ${sy}h${X(10 * f)}" stroke="${T.pipeCol(x.t)}" stroke-width="${penPx(x.t).toFixed(2)}" stroke-linecap="round"${x.p.group === 'micro' ? ` stroke-dasharray="${X(1.2)} ${X(0.8)}"` : ''}/>`, `${x.p.name.replace(/^Ống |^Dây /, '')} — ${fm(x.L, 1)} m`); }
@@ -420,7 +473,8 @@ function planStyle(o) {
     ['.cov', { 'stroke-width': pen('cover') }], ['.cov.bad', { 'stroke-width': pen('cover') }],
     ['.dim path', { 'stroke-width': pen('dim') }],
     ['.plant circle', { 'stroke-width': pen('plant') }],
-    ['.wall', { stroke: o.mode === 'bw' ? '#2b2b2b' : '#4a5660' }],
+    ['.wall', { stroke: o.mode === 'bw' ? '#2b2b2b' : '#4a5660', 'stroke-width': pen('wall') }], ['.cov.line', { fill: 'none', 'stroke-dasharray': `${(1.2 * MM).toFixed(2)} ${(0.8 * MM).toFixed(2)}` }],
+    ['.dima', { fill: '#263238', stroke: 'none' }], ['.wdim .dima', { fill: '#263238', stroke: 'none' }], ['.plen2 text', { 'font-size': (8 * f).toFixed(2), fill: '#1a1a1a', halo: 1 }],
     ['.wdim path', { 'stroke-width': pen('dim') }], ['.wdim text', { 'font-size': (10 * f).toFixed(2) }], ['.wdim.sub text', { 'font-size': (9 * f).toFixed(2) }], ['.plen text', { 'font-size': (9 * f).toFixed(2) }],
     ['.t', { 'font-size': (9.5 * f).toFixed(2) }], ['.lbl text', { 'font-size': (11 * f).toFixed(2) }], ['.dim text', { 'font-size': (10.5 * f).toFixed(2) }], ['.note text', { 'font-size': (11 * f).toFixed(2) }]
   ]);
@@ -436,23 +490,76 @@ function penElev(root, o) {
   const d = P().doc, pen = k => o.pens[k] * o.pen * MM;
   for (const g of root.querySelectorAll('[data-t="pipe"]')) { const p = d.pipes.find(x => x.id === g.dataset.id), pp = C.PIPES[p && p.type] || C.PIPES.pe16; for (const el of g.querySelectorAll('polyline')) el.setAttribute('stroke-width', (pp.group === 'micro' ? pen('micro') : pp.od >= 25 ? pen('main') : pen('lat')).toFixed(3)); }
 }
+// ghi chú bằng đường dẫn mũi tên: chữ xếp ở hai cột lề trái/phải của khung hình, mũi tên chỉ thẳng vào ký hiệu
+// (thiết bị: tên + model; béc: một mũi tên cho mỗi loại "n × tên"; ống: đoạn dài nhất của mỗi loại "tên — chiều dài")
+function callouts(V, o, f, box, cw, dlr) {
+  const T = P(), d = T.doc, X = v => v * MM, fs = 8.5 * f, lh = fs * 1.25, zk = +o.symK || 1.5, items = [];
+  const scr = (x, y) => [x * V.s + V.tx, y * V.s + V.ty];
+  for (const it of d.items) {
+    if (it.kind === 'emitter') continue;
+    let nm = DEVN[it.kind] || it.kind, md = '';
+    if (it.kind === 'pump') md = (C.PUMPS[it.pump] || {}).name || '';
+    else if (it.kind === 'timer') { const t = C.TIMERS[it.timer]; md = t ? (t.name.startsWith(t.brand) ? t.name : t.brand + ' ' + t.name) : ''; }
+    else if (it.kind === 'source') nm = it.src === 'tap' ? 'Nguồn nước máy' : it.src === 'well' ? 'Giếng khoan' : it.src === 'roof' ? 'Bồn mái' : 'Bồn/bể chứa';
+    if (it.label) md = it.label;
+    items.push({ p: scr(it.x, it.y), t: [nm, md ? cutT(md, 34) : ''].filter(Boolean), r: 9 * zk });
+  }
+  const eg = new Map();
+  for (const it of d.items) if (it.kind === 'emitter') { const g = eg.get(it.em) || { n: 0, it }; g.n++; eg.set(it.em, g); }
+  for (const [em, g] of eg) { const sp = C.EMITTERS[em] || {}; items.push({ p: scr(g.it.x, g.it.y), t: [`${g.n} × ${cutT(sp.name || 'béc', 30)}`, sp.r && !sp.inline ? `R ${fm(sp.r, 1)} m` : ''].filter(Boolean), r: 5 * zk }); }
+  const pt = new Map();
+  for (const p of d.pipes) for (let i = 0; i + 1 < p.pts.length; i++) { const a = p.pts[i], b = p.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), c = pt.get(p.type); if (!c || L > c.L) pt.set(p.type, { L, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }); }
+  const tot = new Map(); for (const x of pipeLengths()) tot.set(x.t, x.L);
+  for (const [t, c] of pt) { const pp = C.PIPES[t] || {}; items.push({ p: scr(c.m[0], c.m[1]), t: [`${(pp.name || t).replace(/^Ống |^Dây /, '')}`, `tổng ${fm(tot.get(t) || 0, 1)} m`], r: 2 }); }
+  const [bx, by, bw, bh] = box.map(X), cwp = X(cw), mid = bx + bw / 2;
+  // chia hai bên theo vị trí, rồi cân số mục: chuyển mục gần trục giữa nhất sang bên ít hơn
+  let L = items.filter(c => c.p[0] < mid), R = items.filter(c => c.p[0] >= mid);
+  while (Math.abs(L.length - R.length) > 2) { const [A, B2] = L.length > R.length ? [L, R] : [R, L]; A.sort((a, b) => Math.abs(a.p[0] - mid) - Math.abs(b.p[0] - mid)); B2.push(A.shift()); }
+  L.sort((a, b) => a.p[1] - b.p[1]); R.sort((a, b) => a.p[1] - b.p[1]);
+  let g = '';
+  const side = (arr, left) => {
+    const hs = arr.map(c => c.t.length * lh + 3 * f), top = by + 6 * f, bot = by + bh - 4 * f;
+    // xếp theo y mục tiêu, đẩy xuống để không chồng, rồi dồn ngược lên nếu tràn đáy
+    // gom nhóm chồng nhau, đặt mỗi nhóm giữa trung bình vị trí mục tiêu (mũi tên ít xiên nhất), giữ trong khung
+    let gs = arr.map((c, i) => ({ i0: i, n: 1, h: hs[i], want: c.p[1] - hs[i] / 2, sw: c.p[1] - hs[i] / 2 }));
+    const place = g => Math.min(bot - g.h, Math.max(top, g.sw / g.n));
+    for (let ch = true; ch;) { ch = false; for (let j = 0; j + 1 < gs.length; j++) { const a = gs[j], b = gs[j + 1]; if (place(a) + a.h > place(b) - 1e-6) { let off = a.h, sw = a.sw; for (let q = 0; q < b.n; q++) sw += arr[b.i0 + q].p[1] - hs[b.i0 + q] / 2 - (q ? hs.slice(b.i0, b.i0 + q).reduce((x, y) => x + y, 0) : 0) - off; gs.splice(j, 2, { i0: a.i0, n: a.n + b.n, h: a.h + b.h, sw }); ch = true; break; } } }
+    const ys = []; for (const g of gs) { let y = place(g); for (let q = 0; q < g.n; q++) { ys.push(y); y += hs[g.i0 + q]; } }
+    arr.forEach((c, i) => {
+      const y = ys[i], tx = left ? Math.max(bx + cwp, dlr[0]) - 2 * f : Math.min(bx + bw - cwp, dlr[1]) + 2 * f, an = left ? 'end' : 'start', ly = y + lh * 0.8;
+      const wMax = cwp - 4 * f, tws = c.t.map((t, j) => fitCut(t, wMax, j ? fs * 0.88 : fs, !j));
+      c.t.forEach((t, j) => { g += `<text x="${tx.toFixed(2)}" y="${(y + lh * (j + 0.8)).toFixed(2)}" text-anchor="${an}" font-size="${(j ? fs * 0.88 : fs).toFixed(2)}"${j ? ' fill="#333333"' : ' font-weight="700" fill="#000000"'}>${xml(tws[j])}</text>`; });
+      const w0 = Math.min(wMax, tW(tws[0], fs, 1)), sx = left ? tx + 1.5 * f : tx - 1.5 * f, sh = left ? sx + 4 * f : sx - 4 * f;
+      // đường dẫn: gạch ngang dưới chữ → vai ngang → thẳng tới ký hiệu, đầu mũi tên dừng ở mép ký hiệu
+      const ux = c.p[0] - sh, uy = c.p[1] - (ly + 1.2 * f), D = Math.hypot(ux, uy) || 1, ex = c.p[0] - ux / D * c.r, ey = c.p[1] - uy / D * c.r;
+      const ul = left ? tx - w0 : tx + w0, ah = 2.6 * MM * 0.55 * f, aw2 = ah * 0.36, nx = -uy / D, ny = ux / D, bx0 = ex - ux / D * ah, by0 = ey - uy / D * ah;
+      g += `<path d="M${ul.toFixed(2)} ${(ly + 1.2 * f).toFixed(2)}H${sh.toFixed(2)}L${bx0.toFixed(2)} ${by0.toFixed(2)}" fill="none" stroke="#000000" stroke-width="${X(0.13).toFixed(3)}"/>`;
+      g += `<polygon points="${ex.toFixed(2)},${ey.toFixed(2)} ${(bx0 + nx * aw2).toFixed(2)},${(by0 + ny * aw2).toFixed(2)} ${(bx0 - nx * aw2).toFixed(2)},${(by0 - ny * aw2).toFixed(2)}" fill="#000000"/>`;
+    });
+  };
+  side(L, true); side(R, false);
+  return `<g>${g}</g>`;
+}
 // một tờ bản vẽ: kind 'plan' | 'elev'
 function buildSheet(kind, pdf, over) {
   const o = popt(over), L = sheetLayout(o), f = L.f, X = v => v * MM, T = P(), sh = Object.assign({}, o.sheets[kind]);
   FW = FONTS[o.ff][3];
   if (kind === 'elev' && window.TuoiElev && !/\(/.test(sh.title)) sh.title += ' (' + (window.TuoiElev.dirName || '').toUpperCase() + ')';
   const W = X(L.w), H = X(L.h), [dx, dy, dw, dh] = L.dwg, padIn = 5, titleH = 13 * f;
-  const aw = dw - 2 * padIn, ah = dh - 2 * padIn - titleH;
+  const STD = kind === 'plan' && o.sym !== 'real', CO = STD && o.tags === 'leader', cwC = CO ? Math.min(40 * Math.max(0.85, L.k), dw * 0.22) : 0;
+  const aw = dw - 2 * padIn - 2 * cwC, ah = dh - 2 * padIn - titleH;
   let ext, cx, cy;
   if (kind === 'plan') { const [a, b, c, d] = T.bounds(), pad = 0.8; ext = [c - a + 2 * pad, d - b + 2 * pad]; cx = (a + c) / 2; cy = (b + d) / 2; }
   else { const [u0, z0, u1, z1] = window.TuoiElev.extent(), pu = 3.4, pz = 1.6; ext = [u1 - u0 + 2 * pu, z1 - z0 + 2 * pz]; cx = (u0 + u1) / 2 + 0.6; cy = (z0 + z1) / 2; }
   const N = pickScale(o, ext, aw, ah), s = 1000 / N * MM;
-  const mx = X(dx + padIn + aw / 2), my = X(dy + padIn + ah / 2);
+  const mx = X(dx + dw / 2), my = X(dy + padIn + ah / 2);
   const V = kind === 'plan' ? { s, tx: mx - cx * s, ty: my - cy * s, W, H } : { s, tx: mx - cx * s, ty: my + cy * s, W, H };
+  if (STD) V.pr = { symK: +o.symK || 1.5, cover: o.cover || 'line', tags: o.tags || 'leader', plen: o.plen !== false, dimSt: o.dimSt || 'arrow', areaLbl: o.tags !== 'none' };
   const dwg = unvar(kind === 'plan' ? T.drawExport(V) : window.TuoiElev.svg(V));
   let h = `<rect x="0" y="0" width="${W.toFixed(2)}" height="${H.toFixed(2)}" fill="#ffffff"/>`;
   const [fx, fy, fw, fh] = L.frame;
   h += `<clipPath id="dclip"><rect x="${X(dx)}" y="${X(dy)}" width="${X(dw)}" height="${X(dh - titleH)}"/></clipPath><g clip-path="url(#dclip)" id="dwg">${dwg}</g>`;
+  if (CO) h += callouts(V, o, f, [dx + padIn, dy + padIn, dw - 2 * padIn, dh - 2 * padIn - titleH], cwC, [mx - ext[0] * s / 2, mx + ext[0] * s / 2]);
   // tên bản vẽ dưới hình
   const ty = dy + dh - padIn - 2, tcx = dx + dw / 2, tt = `${sh.title}`;
   const fT = fitFs(tt, 13.5 * f, X(dw - 10), 13.5 * f, 1), tWidth = Math.min(X(dw - 10), tW(tt, fT, 1));
@@ -474,13 +581,14 @@ function buildSheet(kind, pdf, over) {
     h += `<rect x="${X(cx0)}" y="${X(cy0)}" width="${X(cw0)}" height="${X(ch0)}" fill="#ffffff" stroke="#0f1d28" stroke-width="${X(o.pens.tb)}"/>`;
     h += flow(L.col, legendBlocks(kind, o, f, s), f);
   }
-  h += titleBlock(...L.tb, f, o, sh, N);
+  if (L.tb) h += titleBlock(...L.tb, f, o, sh, N);
   const el = parse(`<svg xmlns="http://www.w3.org/2000/svg" width="${L.w}mm" height="${L.h}mm" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" font-family="${pdf ? ffPDF(o.ff) : ffCSS(o.ff)}">${h}</svg>`);
   const dg = el.querySelector('#dwg');
-  if (kind === 'plan') { penPlan(dg, o); standalone(dg, planStyle(o), 1 / s, pdf); }
-  else { penElev(dg, o); standalone(dg, elevStyle(o), 1, pdf); }
+  const tone = o.mode === 'sys' ? toneSys : null;
+  if (kind === 'plan') { penPlan(dg, o); standalone(dg, planStyle(o), 1 / s, pdf, tone); }
+  else { penElev(dg, o); standalone(dg, elevStyle(o), 1, pdf, tone); }
   standalone(el, [], 1, pdf);
-  recolor(el, o.mode);
+  recolor(el, o.mode, o.mode === 'sys' ? dg : null);
   return { el, N, w: L.w, h: L.h, W, H, o };
 }
 function planSheet(pdf, over) { return buildSheet('plan', pdf, over); }

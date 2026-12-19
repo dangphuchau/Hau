@@ -546,6 +546,102 @@ function syncDims() {
   for (const d of doc.dims) for (const k of ['a', 'b']) { const L = d['l' + k]; if (!L) continue; const q = linkPos(L, d[k]); if (!q) { delete d['l' + k]; continue; } d[k] = [+q[0].toFixed(4), +q[1].toFixed(4)]; }
 }
 function newDim(a, b) { const d = { id: nid('d'), a, b, off: 0.4 }, la = linkAt(a), lb = linkAt(b); if (la) d.la = la; if (lb) d.lb = lb; doc.dims.push(d); if (la || lb) toast('Kích thước đã gắn vào ' + [la, lb].filter(Boolean).map(x => ({ pipe: 'đỉnh ống', wall: 'góc tường', item: 'thiết bị', plant: 'cây' })[x.t]).join(' và ') + ': tự cập nhật khi kéo'); return d; }
+// ---------- Đường kích thước: mũi tên (hoặc gạch chéo kiến trúc), chữ theo phương, đoạn ngắn thì đưa chữ, mũi tên ra ngoài ----------
+let dimStyle = 'arrow';
+function dimLine(ext, A, B, lab, k, cls, tAttr) {
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 1e-6) return '';
+  const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], nr = [-u[1], u[0]], f4 = v => +v.toFixed(4);
+  let ang = Math.atan2(u[1], u[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+  const tw = (String(lab).length * 6 + 6) * k, ah = 7 * k, aw = 2.2 * k, inside = L >= tw + 2 * ah + 2 * k;
+  const at = (p, t) => [f4(p[0] + u[0] * t), f4(p[1] + u[1] * t)];
+  let d = ext.map(([p, q]) => `M${f4(p[0])} ${f4(p[1])}L${f4(q[0])} ${f4(q[1])}`).join(''), ar = '';
+  if (dimStyle === 'tick') {
+    for (const p of [A, B]) d += `M${f4(p[0] + (u[0] + nr[0]) * 3.2 * k)} ${f4(p[1] + (u[1] + nr[1]) * 3.2 * k)}L${f4(p[0] - (u[0] + nr[0]) * 3.2 * k)} ${f4(p[1] - (u[1] + nr[1]) * 3.2 * k)}`;
+    const a = at(A, -4 * k), b = at(B, inside ? 4 * k : tw + 6 * k); d += `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
+  } else {
+    const tri = (tip, dir) => { const b0 = [tip[0] - dir * u[0] * ah, tip[1] - dir * u[1] * ah]; return `<polygon class="dima" points="${f4(tip[0])},${f4(tip[1])} ${f4(b0[0] + nr[0] * aw)},${f4(b0[1] + nr[1] * aw)} ${f4(b0[0] - nr[0] * aw)},${f4(b0[1] - nr[1] * aw)}"/>`; };
+    if (inside) { ar = tri(A, -1) + tri(B, 1); d += `M${f4(A[0])} ${f4(A[1])}L${f4(B[0])} ${f4(B[1])}`; }
+    else { ar = tri(A, 1) + tri(B, -1); const a = at(A, -2 * ah), b = at(B, 2 * ah + tw + 2 * k); d += `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`; }
+  }
+  const m = inside ? [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] : at(B, (dimStyle === 'tick' ? 4 * k : 2 * ah) + tw / 2 + 2 * k);
+  return `<g class="${cls}"><path d="${d}" vector-effect="non-scaling-stroke"/>${ar}<g transform="translate(${f4(m[0])} ${f4(m[1])}) rotate(${ang.toFixed(2)}) scale(${k})"${tAttr || ''}><text y="-4" text-anchor="middle">${lab}</text></g></g>`;
+}
+function dimSVG(d, k, sl) {
+  const dx = d.b[0] - d.a[0], dy = d.b[1] - d.a[1], L = Math.hypot(dx, dy) || 1, off = +d.off || 0.4, nx = -dy / L, ny = dx / L;
+  const A = [d.a[0] + nx * off, d.a[1] + ny * off], B = [d.b[0] + nx * off, d.b[1] + ny * off], sg = Math.sign(off) || 1;
+  const ext = [[[d.a[0] + nx * sg * 2 * k, d.a[1] + ny * sg * 2 * k], [A[0] + nx * sg * 3 * k, A[1] + ny * sg * 3 * k]], [[d.b[0] + nx * sg * 2 * k, d.b[1] + ny * sg * 2 * k], [B[0] + nx * sg * 3 * k, B[1] + ny * sg * 3 * k]]];
+  return `<g data-t="dim" data-id="${d.id}" class="dim${sl ? ' sel' : ''}">${dimLine(ext, A, B, fm(L, 2) + ' m', k, 'dimc', ` data-t="dimv" data-id="${d.id}" class="dimhit"`)}</g>`;
+}
+// chiều dài đoạn ống trên bản in: chữ nhỏ theo phương ống, nằm cạnh ống (không có khung che), đoạn ngắn bỏ qua
+function plenPrint(p, k, s, zk) {
+  let g = '';
+  for (let i = 0; i + 1 < p.pts.length; i++) {
+    const a = p.pts[i], b = p.pts[i + 1], Lh = Math.hypot(b[0] - a[0], b[1] - a[1]), dz = (b[2] || 0) - (a[2] || 0);
+    if (Lh < 1e-3) continue;
+    const L3 = Math.hypot(Lh, dz), txt = fm(L3, 2), tw = txt.length * 5.4 + 4;
+    if (Lh * s < tw + 14 * zk) continue;
+    let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    g += `<g transform="translate(${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2}) rotate(${ang.toFixed(2)}) scale(${k})" class="plen2"><text y="-3" text-anchor="middle">${txt}</text></g>`;
+  }
+  return g;
+}
+// ô nhập số tại con trỏ (dùng cho kích thước tường, kích thước gắn đối tượng)
+function numEdit(e, cur, aria, apply) {
+  const box = svg.parentNode, r = box.getBoundingClientRect(), inp = document.createElement('input');
+  inp.type = 'number'; inp.step = '0.01'; inp.min = '0.01'; inp.value = +(+cur).toFixed(3); inp.className = 'plenin'; inp.setAttribute('aria-label', aria);
+  inp.style.left = (e.clientX - r.left - 45) + 'px'; inp.style.top = (e.clientY - r.top - 16) + 'px';
+  box.appendChild(inp); inp.focus(); inp.select();
+  let done = false; const end = ok => { if (done) return; done = true; const v = parseFloat(String(inp.value).replace(',', '.')); inp.remove(); if (ok && v > 0 && Math.abs(v - cur) > 1e-4) apply(v); else render(); };
+  inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') end(true); if (ev.key === 'Escape') end(false); });
+  inp.addEventListener('blur', () => end(true));
+}
+// co giãn: dời mọi điểm nằm phía sau mặt phẳng vuông góc đi qua trung điểm đoạn, theo phương đoạn (như Stretch của CAD)
+function stretchAt(m, u, dlt, box, wSelf) {
+  const R3 = v => +v.toFixed(3), beyond = (x, y) => (x - m[0]) * u[0] + (y - m[1]) * u[1] > 1e-6, inB = (x, y) => !box || (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]);
+  const dx = u[0] * dlt, dy = u[1] * dlt, moved = [];
+  const mvPt = v => { moved.push([v[0], v[1]]); v[0] = R3(v[0] + dx); v[1] = R3(v[1] + dy); };
+  for (const v of wSelf.pts) if (beyond(v[0], v[1])) mvPt(v);
+  const hit = (v) => moved.some(q => Math.hypot(q[0] - v[0], q[1] - v[1]) < 2e-3);
+  for (const w of doc.walls) if (w !== wSelf) for (const v of w.pts) if (hit(v) || (opt.follow !== false && beyond(v[0], v[1]) && inB(v[0], v[1]) && w.pts.every(q => inB(q[0], q[1])))) { v[0] = R3(v[0] + dx); v[1] = R3(v[1] + dy); }
+  if (opt.follow === false) return;
+  for (const it of doc.items) if (beyond(it.x, it.y) && inB(it.x, it.y)) { it.x = R3(it.x + dx); it.y = R3(it.y + dy); }
+  for (const c of doc.plants) if (beyond(c.x, c.y) && inB(c.x, c.y)) { c.x = R3(c.x + dx); c.y = R3(c.y + dy); }
+  for (const o of doc.deco) if (beyond(o.x, o.y) && inB(o.x, o.y)) { o.x = R3(o.x + dx); o.y = R3(o.y + dy); }
+  for (const p of doc.pipes) for (const v of p.pts) if (beyond(v[0], v[1]) && inB(v[0], v[1])) { v[0] = R3(v[0] + dx); v[1] = R3(v[1] + dy); }
+  for (const a of doc.areas) {
+    if (!a.pts.every(v => inB(v[0], v[1]))) continue;
+    const all = a.pts.every(v => beyond(v[0], v[1])), some = a.pts.some(v => beyond(v[0], v[1]));
+    if (all) { const g0 = JSON.parse(JSON.stringify(a)); SH.moveArea(a, g0, dx, dy); memArea(a); }
+    else if (some && !a.shape) { for (const v of a.pts) if (beyond(v[0], v[1])) { v[0] = R3(v[0] + dx); v[1] = R3(v[1] + dy); } memArea(a); }
+  }
+}
+function wallLenEdit(t, e) {
+  const w = doc.walls.find(x => x.id === t.dataset.id), i = +t.dataset.i; if (!w) return;
+  const a = w.pts[i], b = w.pts[i + 1]; if (!a || !b) return; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) return;
+  sel = { t: 'wall', id: w.id }; multi = [];
+  numEdit(e, L, `Chiều dài cạnh tường ${i + 1} (m)`, v => {
+    snapshot(); const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const xs = w.pts.map(q => q[0]), ys = w.pts.map(q => q[1]), box = [Math.min(...xs) - 0.05, Math.min(...ys) - 0.05, Math.max(...xs) + 0.05, Math.max(...ys) + 0.05];
+    stretchAt(m, u, v - L, box, w);
+    toast(`Cạnh tường ${i + 1}: ${fm(L, 2)} → ${fm(v, 2)} m · tường nối, cửa, ống, béc, cây phía sau dời theo${opt.follow === false ? ' (tắt kéo theo: chỉ tường)' : ''}`); changed();
+  });
+}
+// kích thước gắn đối tượng: gõ số mới → dời đối tượng ở đầu b (hoặc a) theo phương kích thước
+function dimEdit(t, e) {
+  const d = doc.dims.find(x => x.id === t.dataset.id); if (!d) return;
+  const L = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); if (L < 1e-4) return;
+  sel = { t: 'dim', id: d.id }; multi = [];
+  numEdit(e, L, 'Khoảng cách (m)', v => {
+    snapshot(); const u = [(d.b[0] - d.a[0]) / L, (d.b[1] - d.a[1]) / L], dl = v - L;
+    const end = d.lb ? 'b' : d.la ? 'a' : 'b', Lk = d['l' + end], sg = end === 'b' ? 1 : -1, dd = [+(u[0] * dl * sg).toFixed(4), +(u[1] * dl * sg).toFixed(4), 0];
+    let what = 'đầu kích thước';
+    if (Lk && (Lk.t === 'item' || Lk.t === 'plant')) { mover([{ t: Lk.t, id: Lk.id }]).apply(dd); what = Lk.t === 'plant' ? 'cây' : 'thiết bị/béc'; }
+    else if (Lk && Lk.t === 'pipe') { mover([{ t: 'pipe', id: Lk.id }], { vertex: { pid: Lk.id, vi: Lk.vi } }).apply(dd); what = 'đỉnh ống'; }
+    else if (Lk && Lk.t === 'wall') { const w = doc.walls.find(x => x.id === Lk.id), q = w && w.pts[Lk.vi]; if (q) { const old = q.slice(); for (const w2 of doc.walls) for (const v2 of w2.pts) if (Math.hypot(v2[0] - old[0], v2[1] - old[1]) < 2e-3) { v2[0] = +(v2[0] + dd[0]).toFixed(3); v2[1] = +(v2[1] + dd[1]).toFixed(3); } } what = 'góc tường'; }
+    else { const P0 = d[end]; d[end] = [+(P0[0] + dd[0]).toFixed(4), +(P0[1] + dd[1]).toFixed(4)]; }
+    toast(`Kích thước ${fm(L, 2)} → ${fm(v, 2)} m · đã dời ${what}`); changed();
+  });
+}
 // nhãn chiều dài từng đoạn ống (bấm để gõ chiều dài)
 function plenSVG(p, pw, k, s) {
   let g = ''; const hot = drag && drag.vx && sel && sel.t === 'pipe' && sel.id === p.id ? drag.i : null, mv0 = (drag && drag.move) || mv;
@@ -674,18 +770,17 @@ function wallsSVG(s, k, isSel, ex) {
 function wallDims(w, t, k, ops, detail) {
   const pts = w.pts, cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
   let g = '';
-  const one = (a, b, n, off, lab, cls) => {
-    const A = [a[0] + n[0] * off, a[1] + n[1] * off], B = [b[0] + n[0] * off, b[1] + n[1] * off], m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-    let ang = Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-    const tk = (p) => `M${p[0] - (n[0] + n[1]) * 3 * k} ${p[1] - (n[1] - n[0]) * 3 * k}L${p[0] + (n[0] + n[1]) * 3 * k} ${p[1] + (n[1] - n[0]) * 3 * k}`;
-    return `<g class="wdim${cls ? ' ' + cls : ''}" pointer-events="none"><path d="M${a[0] + n[0] * t / 2} ${a[1] + n[1] * t / 2}L${A[0] + n[0] * 2 * k} ${A[1] + n[1] * 2 * k}M${b[0] + n[0] * t / 2} ${b[1] + n[1] * t / 2}L${B[0] + n[0] * 2 * k} ${B[1] + n[1] * 2 * k}M${A[0]} ${A[1]}L${B[0]} ${B[1]}${tk(A)}${tk(B)}" vector-effect="non-scaling-stroke"/><g transform="translate(${m[0]} ${m[1]}) rotate(${ang}) scale(${k})"><text y="-4" text-anchor="middle">${lab}</text></g></g>`;
+  const one = (a, b, n, off, lab, cls, ii) => {
+    const A = [a[0] + n[0] * off, a[1] + n[1] * off], B = [b[0] + n[0] * off, b[1] + n[1] * off];
+    const ext = [[[a[0] + n[0] * t / 2, a[1] + n[1] * t / 2], [A[0] + n[0] * 3 * k, A[1] + n[1] * 3 * k]], [[b[0] + n[0] * t / 2, b[1] + n[1] * t / 2], [B[0] + n[0] * 3 * k, B[1] + n[1] * 3 * k]]];
+    return dimLine(ext, A, B, lab, k, 'wdim' + (cls ? ' ' + cls : ''), ii != null ? ` data-t="wdim" data-id="${w.id}" data-i="${ii}" class="dimhit" pointer-events="all"` : '').replace('<g class="wdim', '<g pointer-events="none" class="wdim');
   };
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.3) continue;
     let n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if ((m[0] + n[0] * 0.1 - cx) ** 2 + (m[1] + n[1] * 0.1 - cy) ** 2 < (m[0] - cx) ** 2 + (m[1] - cy) ** 2) n = [-n[0], -n[1]];
     const so = detail ? ops.filter(o => o.i === i) : [], off = t / 2 + 0.45 + (so.length ? 0.35 : 0);
-    g += one(a, b, n, off, fm(L + (pts.length === 2 ? 0 : 0), 2));
+    g += one(a, b, n, off, fm(L, 2), '', i);
     if (so.length) { // chuỗi kích thước chi tiết: tường – cửa – tường
       const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], C0 = MT().cum(pts)[i]; let s0 = 0;
       for (const o of so) { const p0 = o.a - C0, p1 = o.b - C0; if (p0 - s0 > 0.05) g += one([a[0] + u[0] * s0, a[1] + u[1] * s0], [a[0] + u[0] * p0, a[1] + u[1] * p0], n, t / 2 + 0.4, fm(p0 - s0, 2), 'sub'); g += one([a[0] + u[0] * p0, a[1] + u[1] * p0], [a[0] + u[0] * p1, a[1] + u[1] * p1], n, t / 2 + 0.4, fm(p1 - p0, 2), 'sub op'); s0 = p1; }
@@ -697,11 +792,14 @@ function wallDims(w, t, k, ops, detail) {
 function render(ex) {
   const V = ex || view, s = V.s, W = ex ? ex.W : svg.clientWidth || 800, H = ex ? ex.H : svg.clientHeight || 520, k = 1 / s;
   const sel0 = sel, draft0 = draft, snap0 = snapR; if (ex) { sel = null; draft = null; snapR = null; }
+  // PR: trình bày bản in (ký hiệu chuẩn, không theo tỉ lệ, ghi chú bằng mũi tên ở ngoài)
+  const PR = ex && ex.pr ? ex.pr : null, SY = PR && window.TuoiSym, zk = PR ? (+PR.symK || 1.5) : 1, inl = !PR || PR.tags === 'inline';
+  dimStyle = (PR && PR.dimSt) || opt.dimSt || 'arrow';
   try {
   if (doc.dims.length) syncDims();
   syncPlantZones();
   const x0 = -V.tx / s, y0 = -V.ty / s, x1 = (W - V.tx) / s, y1 = (H - V.ty) / s;
-  const px = v => `transform="translate(${v[0]} ${v[1]}) scale(${k})"`;
+  const px = v => `transform="translate(${v[0]} ${v[1]}) scale(${k})"`, pxs = v => `transform="translate(${v[0]} ${v[1]}) scale(${k * zk})"`;
   let g = `<g transform="matrix(${s} 0 0 ${s} ${V.tx} ${V.ty})">`;
   if (opt.L.grid && !ex) {
     let st = opt.grid; while (st * s < 9) st *= st < 1 ? 5 : 2;
@@ -725,7 +823,7 @@ function render(ex) {
     const A = SH.areaOf(a), c = SH.labelPt(a), g0 = gh('area', a);
     const ir = IRR && IRR.areas.find(x => x.id === a.id);
     g += `<path data-t="area" data-id="${a.id}" d="${ring(a.pts)}${(a.holes || []).map(h => ring(h.pts)).join('')}" fill-rule="evenodd" class="area${isSel('area', a.id) ? ' sel' : ''}${g0}" vector-effect="non-scaling-stroke"/>`;
-    if (opt.L.labels && !g0) g += `<g ${px(c)} class="lbl"><text text-anchor="middle" y="-4" font-weight="700">${esc(a.name)}</text><text text-anchor="middle" y="11">${fm(A, 1)} m²${ir && ir.minutes ? ` · ${fm(ir.minutes, 0)} phút` : ''}</text></g>`;
+    if (opt.L.labels && !g0 && (!PR || PR.areaLbl !== false)) g += `<g ${px(c)} class="lbl"><text text-anchor="middle" y="-4" font-weight="700">${esc(a.name)}</text><text text-anchor="middle" y="11">${fm(A, 1)} m²${ir && ir.minutes ? ` · ${fm(ir.minutes, 0)} phút` : ''}</text></g>`;
   }
   if (opt.L.plants) for (const c of doc.plants) {
     const sp = PL.spec(c), r = Math.max(0.06, (PL.val(c, 'd') || 0.3) / 2), w = PW.find(x => x.id === c.id), g0 = gh('plant', c);
@@ -735,17 +833,20 @@ function render(ex) {
     if (sp.form === 'palm' || sp.form === 'tree') for (let k = 0; k < (sp.form === 'palm' ? 7 : 5); k++) { const t = k / (sp.form === 'palm' ? 7 : 5) * 6.283; g += `<path d="M${c.x} ${c.y}L${c.x + r * 0.92 * Math.cos(t)} ${c.y + r * 0.92 * Math.sin(t)}" stroke="${leaf}" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
     if (ring2 && !g0) g += `<circle cx="${c.x}" cy="${c.y}" r="${Math.max(0.05, +c.root || sp.root)}" class="${ring2}" vector-effect="non-scaling-stroke"/>`;
     if (+c.pd > 0) g += `<circle cx="${c.x}" cy="${c.y}" r="${c.pd / 200}" class="potrim" fill="none" stroke="#b35a2e" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
-    g += `<g ${px([c.x, c.y])}>${sp.pot ? `<rect x="-4" y="-4" width="8" height="8" rx="2" fill="#b35a2e" stroke="#fff" stroke-width="1"/>` : `<circle r="3" fill="#6b4a2b" stroke="#fff" stroke-width="1"/>`}${fl ? `<circle cx="4" cy="-4" r="2.4" fill="${fl}"/>` : ''}${opt.L.labels && !g0 && ((s >= 110 && r * s > 22) || isSel('plant', c.id)) ? `<text y="${Math.max(14, r * s + 11)}" text-anchor="middle" class="t">${esc(c.name || sp.name.split(/[(,–]/)[0].trim())}</text>` : ''}</g></g>`;
+    g += `<g ${px([c.x, c.y])}>${sp.pot ? `<rect x="-4" y="-4" width="8" height="8" rx="2" fill="#b35a2e" stroke="#fff" stroke-width="1"/>` : `<circle r="3" fill="#6b4a2b" stroke="#fff" stroke-width="1"/>`}${fl ? `<circle cx="4" cy="-4" r="2.4" fill="${fl}"/>` : ''}${opt.L.labels && !g0 && inl && ((s >= 110 && r * s > 22) || isSel('plant', c.id)) ? `<text y="${Math.max(14, r * s + 11)}" text-anchor="middle" class="t">${esc(c.name || sp.name.split(/[(,–]/)[0].trim())}</text>` : ''}</g></g>`;
   }
-  if (opt.L.cover && R && R.ok) for (const e of R.emitters) {
+  if (opt.L.cover && R && R.ok && !(PR && PR.cover === 'off')) for (const e of R.emitters) {
     const sp = C.EMITTERS[e.it.em]; if (!sp || e.st === 'off' || e.r <= 0 || !vis('item', e.it)) continue;
     const r = e.r, arc = +e.it.arc || sp.arc || 360, rot = (+e.it.rot || 0) * Math.PI / 180;
-    const cl = e.st === 'ok' ? 'cov' : 'cov bad';
+    const cl = (e.st === 'ok' ? 'cov' : 'cov bad') + (PR && PR.cover === 'line' ? ' line' : '');
     if (arc >= 359) g += `<circle cx="${e.it.x}" cy="${e.it.y}" r="${r}" class="${cl}" vector-effect="non-scaling-stroke"/>`;
     else { const a0 = rot - arc / 2 * Math.PI / 180, a1 = rot + arc / 2 * Math.PI / 180; g += `<path d="M${e.it.x} ${e.it.y}L${e.it.x + r * Math.cos(a0)} ${e.it.y + r * Math.sin(a0)}A${r} ${r} 0 ${arc > 180 ? 1 : 0} 1 ${e.it.x + r * Math.cos(a1)} ${e.it.y + r * Math.sin(a1)}Z" class="${cl}" vector-effect="non-scaling-stroke"/>`; }
   }
   if (opt.L.walls) g += wallsSVG(s, k, isSel, ex);
   if (!ex && tool === 'open' && cursor && MT()) { const h0 = wallNear(cursor); if (h0) { const M2 = MT(), k0 = opt.opT || 'door', wd = opt.opW || M2.OP0[k0].w, tw = +h0.w.t || 0.2, P0 = M2.at(h0.w.pts, h0.s); g += `<g transform="translate(${P0.x} ${P0.y}) rotate(${Math.atan2(P0.uy, P0.ux) * 180 / Math.PI})" pointer-events="none" opacity="0.75">${opSym({ t: k0, w: wd, o: {} }, tw, s)}<rect x="${-wd / 2}" y="${-tw / 2}" width="${wd}" height="${tw}" fill="none" stroke="#ff8a1f" stroke-width="2" vector-effect="non-scaling-stroke"/></g>`; } }
+  let dimG = '';
+  if (opt.L.dims) for (const d of doc.dims) dimG += dimSVG(d, k, isSel('dim', d.id));
+  if (PR) g += `<g class="ann">${dimG}</g><g class="sys">`;
   if (opt.L.links && G) for (const e of G.emitters) {
     if (e.direct || !vis('item', e.it)) continue; const h = G.nodes[e.host];
     g += `<line x1="${h.x}" y1="${h.y}" x2="${e.it.x}" y2="${e.it.y}" class="link" stroke="${pipeCol(e.tube)}" vector-effect="non-scaling-stroke"/>`;
@@ -756,11 +857,12 @@ function render(ex) {
     const PP = C.PIPES[p.type] || C.PIPES.pe16, pw = Math.max(pipeW(p.type), PP.od / 1000 * s), ptsS = p.pts.map(v => v[0] + ',' + v[1]).join(' ');
     g += `<polyline data-t="pipe" data-id="${p.id}" points="${ptsS}" fill="none" stroke="${pipeCol(p.type)}" stroke-width="${+pw.toFixed(2)}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="pipe${isSel('pipe', p.id) ? ' sel' : ''}${fast ? ' fast' : ''}${p.mount === 'buried' || inShaft(p) ? ' hid' : ''}${gh('pipe', p)}"/>`;
     if (!gh('pipe', p) && s > 22) g += mountSym(p, pw, k);
-    if (opt.L.plen && !gh('pipe', p) && s > 14) plenG += plenSVG(p, pw, k, s);
-    if (PP.group !== 'micro' && pw >= 2.4 && !gh('pipe', p)) g += `<polyline points="${ptsS}" fill="none" stroke="${matOf(p.type).hi}" stroke-width="${+(pw * 0.28).toFixed(2)}" stroke-opacity="0.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="phl" pointer-events="none" transform="translate(${(-pw * 0.18 / s).toFixed(4)} ${(-pw * 0.18 / s).toFixed(4)})"/>`;
+    if (opt.L.plen && !gh('pipe', p) && s > 14 && (!PR || PR.plen !== false)) plenG += PR ? plenPrint(p, k, s, zk) : plenSVG(p, pw, k, s);
+    if (!PR && PP.group !== 'micro' && pw >= 2.4 && !gh('pipe', p)) g += `<polyline points="${ptsS}" fill="none" stroke="${matOf(p.type).hi}" stroke-width="${+(pw * 0.28).toFixed(2)}" stroke-opacity="0.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="phl" pointer-events="none" transform="translate(${(-pw * 0.18 / s).toFixed(4)} ${(-pw * 0.18 / s).toFixed(4)})"/>`;
     for (let i = 0; i + 1 < p.pts.length; i++) {
       const a = p.pts[i], b = p.pts[i + 1];
-      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3 && Math.abs((a[2] || 0) - (b[2] || 0)) > 1e-3) g += `<g ${px(a)}><circle r="7" fill="#fff" stroke="${pipeCol(p.type)}" stroke-width="2"/><path d="M0 ${b[2] > a[2] ? 4 : -4}V${b[2] > a[2] ? -4 : 4}M-3 ${b[2] > a[2] ? -1 : 1}L0 ${b[2] > a[2] ? -4 : 4}L3 ${b[2] > a[2] ? -1 : 1}" fill="none" stroke="${pipeCol(p.type)}" stroke-width="1.5"/>${opt.L.labels ? `<text x="9" y="4" class="t">${fm(a[2], 2)}→${fm(b[2], 2)} m</text>` : ''}</g>`;
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3 && Math.abs((a[2] || 0) - (b[2] || 0)) > 1e-3 && SY) g += `<g ${pxs(a)}>${SY.fit({ kind: 'riser', dirs: [{ v: [0, 0, b[2] > a[2] ? 1 : -1] }] })}</g>`;
+      else if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3 && Math.abs((a[2] || 0) - (b[2] || 0)) > 1e-3) g += `<g ${px(a)}><circle r="7" fill="#fff" stroke="${pipeCol(p.type)}" stroke-width="2"/><path d="M0 ${b[2] > a[2] ? 4 : -4}V${b[2] > a[2] ? -4 : 4}M-3 ${b[2] > a[2] ? -1 : 1}L0 ${b[2] > a[2] ? -4 : 4}L3 ${b[2] > a[2] ? -1 : 1}" fill="none" stroke="${pipeCol(p.type)}" stroke-width="1.5"/>${opt.L.labels ? `<text x="9" y="4" class="t">${fm(a[2], 2)}→${fm(b[2], 2)} m</text>` : ''}</g>`;
     }
     if (!ex && sel && sel.t === 'pipe' && sel.id === p.id && !multi.length && sideTab === 'prop') {
       const on = new Set(segsOf(p));
@@ -768,7 +870,7 @@ function render(ex) {
         if (y) g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff8a1f" stroke-opacity="0.45" stroke-width="${+(pw + 8).toFixed(1)}" stroke-linecap="round" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
         g += `<g ${px(m)} pointer-events="none"><circle r="8" fill="${y ? '#ff8a1f' : '#fff'}" stroke="#ff8a1f" stroke-width="1.5"/><text y="3.6" text-anchor="middle" font-size="10" font-weight="700" fill="${y ? '#fff' : '#c25a00'}">${sg.i + 1}</text></g>`; }
     }
-    if (opt.L.labels && s > 25 && vis('pipe', p)) {
+    if (opt.L.labels && inl && s > 25 && vis('pipe', p)) {
       let bi = 0, bl = 0; for (let i = 0; i + 1 < p.pts.length; i++) { const l = Math.hypot(p.pts[i + 1][0] - p.pts[i][0], p.pts[i + 1][1] - p.pts[i][1]); if (l > bl) { bl = l; bi = i; } }
       if (bl * s > 160) {
         const a = p.pts[bi], b = p.pts[bi + 1], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
@@ -779,6 +881,7 @@ function render(ex) {
   }
   if (opt.L.fits) for (const f of FITS) {
     if (f.link && s < 40) continue;
+    if (SY) { g += `<g ${pxs([f.x, f.y])} class="fit">${SY.fit(f)}</g>`; continue; }
     g += `<g ${px([f.x, f.y])} class="fit${f.auto ? '' : ' man'}" data-t="vx-node" data-x="${f.x}" data-y="${f.y}"><title>${esc(f.name)}${f.count > 1 ? ' ×' + f.count : ''}${f.auto ? ' (tự động)' : ' (đã chọn)'}</title><circle r="${f.link ? 5 : 9}" fill="transparent"/>${fitSVG(f, s)}${f.auto ? '' : `<circle r="${Math.max(7, (C.PIPES[f.pa] || C.PIPES.pe16).od * 1.2 / 1000 * s)}" fill="none" class="manr" stroke="#7d4fd8" stroke-width="1.2" stroke-dasharray="2 2"/>`}</g>`;
   }
   if (opt.L.items) for (const it of doc.items) {
@@ -786,9 +889,11 @@ function render(ex) {
       const r = R && R.ok ? R.emitters.find(e => e.id === it.id) : null, col = r ? ST[r.st] : '#9aa7b2', sp = C.EMITTERS[it.em] || {};
       const mark = sp.pat === 'mist' ? '<circle cx="-3" cy="-3" r="1" fill="#fff"/><circle cx="3" cy="-2" r="1" fill="#fff"/><circle cy="3" r="1" fill="#fff"/>' : sp.pat === 'drip' || sp.pat === 'dripline' || sp.pat === 'bubbler' ? '<path d="M0 -3C2 0 2 2 0 3C-2 2 -2 0 0 -3Z" fill="#fff"/>' : '<path d="M-3 0H3M0 -3V3" stroke="#fff" stroke-width="1.4"/>';
       const rr = sp.inline ? 3 : 5.5;
+      if (SY) { g += `<g ${pxs([it.x, it.y])} class="it" data-t="item" data-id="${it.id}">${SY.em(sp, it)}${inl && opt.L.labels && r && !sp.inline && vis('item', it) ? `<text x="7" y="-6" class="t">${fm(r.Pe / BAR, 2)}</text>` : ''}</g>`; continue; }
       g += `<g ${px([it.x, it.y])} data-t="item" data-id="${it.id}" class="it${isSel('item', it.id) ? ' sel' : ''}${gh('item', it)}"><circle r="${rr + 3}" fill="transparent"/><circle r="${rr}" fill="${col}" stroke="#fff" stroke-width="1.2"/>${sp.inline ? '' : mark}${opt.L.labels && r && s > 55 && !sp.inline && vis('item', it) ? `<text x="7" y="-6" class="t">${fm(r.Pe / BAR, 2)}</text>` : ''}</g>`;
     } else {
       const f = ICON[it.kind] || (() => '<circle r="6" fill="#999"/>');
+      if (SY) { g += `<g ${pxs([it.x, it.y])} class="it" data-t="item" data-id="${it.id}">${SY.dev(it.kind, it)}${inl && opt.L.labels && vis('item', it) && ['source', 'pump', 'timer'].includes(it.kind) ? `<text y="${(14 / zk + 10).toFixed(1)}" text-anchor="middle" class="t">${esc(it.label || itemLabel(it))}</text>` : ''}</g>`; continue; }
       g += `<g ${px([it.x, it.y])} data-t="item" data-id="${it.id}" class="it${isSel('item', it.id) ? ' sel' : ''}${gh('item', it)}"><circle r="15" fill="transparent"/>${f(it)}${opt.L.labels && vis('item', it) && (s >= 90 || isSel('item', it.id) || ['source', 'pump', 'timer'].includes(it.kind)) ? `<text y="24" text-anchor="middle" class="t">${esc(it.label || itemLabel(it))}</text>` : ''}</g>`;
     }
   }
@@ -796,13 +901,8 @@ function render(ex) {
     const tm = doc.items.find(i => i.kind === 'timer');
     if (tm) for (const v of doc.items.filter(i => i.kind === 'valve' || i.kind === 'pump')) g += `<path d="M${tm.x} ${tm.y}H${v.x}V${v.y}" class="wire" vector-effect="non-scaling-stroke"/>`;
   }
-  if (opt.L.dims) for (const d of doc.dims) {
-    const dx = d.b[0] - d.a[0], dy = d.b[1] - d.a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * (+d.off || 0.4), ny = dx / L * (+d.off || 0.4);
-    const a = [d.a[0] + nx, d.a[1] + ny], b = [d.b[0] + nx, d.b[1] + ny], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-    g += `<g data-t="dim" data-id="${d.id}" class="dim${isSel('dim', d.id) ? ' sel' : ''}"><path d="M${d.a[0]} ${d.a[1]}L${a[0]} ${a[1]}M${d.b[0]} ${d.b[1]}L${b[0]} ${b[1]}M${a[0]} ${a[1]}L${b[0]} ${b[1]}" vector-effect="non-scaling-stroke"/><g transform="translate(${m[0]} ${m[1]}) rotate(${ang}) scale(${k})"><text y="-5" text-anchor="middle">${fm(L, 2)} m</text></g></g>`;
-  }
-  g += plenG;
+  if (!PR) g += dimG;
+  if (PR) g += '</g><g class="ann">' + plenG + '</g>'; else g += plenG;
   for (const n of doc.notes) g += `<g ${px([n.x, n.y])} data-t="note" data-id="${n.id}" class="note${isSel('note', n.id) ? ' sel' : ''}"><text>${esc(n.text)}</text></g>`;
   // tay nắm đỉnh
   if (sel && ['pipe', 'wall', 'area'].includes(sel.t)) {
@@ -1773,6 +1873,7 @@ svg.addEventListener('pointerdown', e => {
   if (e.button === 1 || space || tool === 'pan' || (e.button === 2 && !draft && !mv)) { drag = { pan: true, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, rc: e.button === 2 }; return; }
   if (e.button === 2) { if (mv) { restore(undoS.pop()); mv = null; toast('Đã hủy dời'); } else finish(); return; }
   const t = e.target.closest('[data-t]');
+  if (t && (t.dataset.t === 'wdim' || t.dataset.t === 'dimv') && !draft && !mv && (tool === 'select' || tool === 'dim')) { e.preventDefault(); ptrs.delete(e.pointerId); try { svg.releasePointerCapture(e.pointerId); } catch (er) {} (t.dataset.t === 'wdim' ? wallLenEdit : dimEdit)(t, e); return; }
   if (t && t.dataset.t === 'plen' && !draft && !mv) { e.preventDefault(); ptrs.delete(e.pointerId); try { svg.releasePointerCapture(e.pointerId); } catch (er) {} plenEdit(t, e); return; }
   if (tool === 'select') {
     if (t && t.dataset.t === 'secline' && window.TuoiElev) { drag = { sec: true }; return; }
