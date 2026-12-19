@@ -53,6 +53,8 @@ npm test
 | `model.js` | Mô hình thủy lực theo nhánh (thẻ Tính nhanh) và lịch tưới. Dùng được trong trình duyệt (`window.TuoiModel`) và Node. |
 | `network.js` | Mô hình mạng ống vẽ trên mặt bằng: dựng đồ thị, chia khu theo van, giải áp/lưu lượng, phụ kiện tự động, bóc vật tư, tóm tắt cho sơ đồ nguyên lý. |
 | `index.html`, `app.js` | Khung giao diện, chuyển thẻ, đồng hồ mô phỏng chung. |
+| `quickart.js` | Diễn họa SVG có hoạt ảnh nước cho các mẫu lắp đặt ban công, sân vườn. |
+| `ui.js` | Hiệu ứng giọt nước cho nút, thẻ, mục chọn (vệt sáng theo con trỏ, giọt lan khi nhấn, nảy nhẹ). |
 | `quick.js`, `schematic.js`, `view3d.js`, `controller.js`, `library.js` | Giao diện các thẻ còn lại, khung 3D. |
 | `test/*.test.js` | Kiểm tra cân bằng khối lượng, năng lượng, điểm làm việc, van giảm áp, lịch tưới; mạng ống khớp mô hình nhánh, phụ kiện, khu van, bồn mái tự chảy; dữ liệu thư viện các hãng hợp lệ; sửa/thêm/khôi phục/nhập-xuất thư viện người dùng. |
 
@@ -64,6 +66,16 @@ npm test
 - Giải lặp quét ngược (cộng lưu lượng béc từ ngọn về gốc) và quét xuôi (trừ ma sát Darcy–Weisbach, tổn thất thiết bị `dp·(q/q0)²`, chênh cao, van giảm áp kẹp áp), có giảm chấn. Nguồn: đường đặc tính bơm trừ độ cao hút, nước máy `P = P₀(1 − (Q/Qmax)²)`, bồn tự chảy theo cột nước.
 - Phụ kiện: 1 ống ở nút → bịt (hoặc nối ren nếu có thiết bị), 2 ống cùng cỡ gấp > 20° → co, khác cỡ → nối giảm, ống dây nhỏ với ống lớn → khởi thủy, 3 ống → tê / tê giảm, 4 ống → thập.
 - Thời gian tưới vùng: cường độ = Σ lưu lượng béc trong vùng / diện tích (mm/h); phút = nhu cầu mm / cường độ × 60.
+
+## Thẻ Tính nhanh: mẫu lắp đặt
+
+Mỗi lần mở app, thẻ Tính nhanh bắt đầu lại từ đầu (nước máy, một nhánh trống). Dự án đã lưu vẫn mở lại được qua nút Dự án.
+Thư viện mẫu có diễn họa, lọc theo Ban công / Sân vườn:
+
+- Ban công: chậu sàn + chậu treo (bơm 12V từ xô), nước máy + timer gắn vòi + phun sương lan, chung cư cao tầng (van giảm áp, WiFi), rau sạch thùng xốp (dây nhỏ giọt 16 mm).
+- Sân vườn: bãi cỏ pop-up 2 khu van điện, vườn hoa + bụi hàng rào, cây ăn trái bơm hỏa tiễn + sủi gốc, sân thượng bơm đặt tầng trệt đẩy cao 9 m.
+
+Giao diện dùng 6 màu phối (xanh than, xanh ngọc, xanh lá, vàng nắng, san hô, tím oải hương), chữ Be Vietnam Pro đậm có màu chuyển sắc, nút và thẻ dạng kính có hiệu ứng giọt nước khi nhấn; tôn trọng tùy chọn giảm chuyển động của hệ điều hành.
 
 ## Thẻ Thiết kế
 

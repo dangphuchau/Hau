@@ -18,54 +18,76 @@ const Z = o => Object.assign({ id: 1, name: 'Khu 1', timer: 'digi', starts: '06:
 const SRC = { kind: 'pump', pump: 'per200', custom: { hmax: 20, qmax: 30, w: 125, n: 1.3, sub: false }, lift: 1, tankL: 0, tapBar: 2, tapLpm: 15, gravH: 1 };
 const S = o => ({ src: Object.assign({}, SRC, o.src), main: Object.assign({ pipe: 'pe20', len: 15, dz: 0, minor: 10 }, o.main), eq: Object.assign({ filter: true, valve: false, check: false, prv: 0 }, o.eq), branches: o.branches.map(B), zones: o.zones.map(Z), cost: Object.assign({ elec: 3000, water: 12000 }, o.cost) });
 
-const PRESETS = [
-  { k: 'roof', name: 'Sân thượng, bơm dưới nhà', make: () => S({
-    src: { kind: 'pump', pump: 'per200', lift: 1.2 },
-    main: { pipe: 'pe20', len: 18, dz: 9 },
-    branches: [
-      { name: 'Luống rau', emit: 'line16', n: 40, sp: 0.3, pipe: 'pe16', feedLen: 2, micro: 0, need: 5, needUnit: 'mm', area: 12 },
-      { name: 'Chậu cây lớn', emit: 'pc8', n: 10, sp: 0.8, feedLen: 4, micro: 1, microDz: 0.4, need: 3 },
-      { name: 'Giàn chậu treo', emit: 'pc4', n: 12, sp: 0.4, feedLen: 3, feedDz: 1.5, micro: 0.5, need: 1 }
-    ],
-    zones: [{ id: 1, name: 'Khu 1', timer: 'digi', starts: '06:00, 17:00' }] }) },
-  { k: 'balcony', name: 'Ban công, bơm 12V từ xô', make: () => S({
+/* Mẫu lắp đặt theo công trình (ban công, sân vườn) — mỗi mẫu có diễn họa SVG trong quickart.js */
+const BLANK = () => S({
+  src: { kind: 'tap', tapBar: 2, tapLpm: 15 },
+  main: { pipe: 'pe16', len: 5, dz: 0 }, eq: { filter: true },
+  branches: [{ name: 'Nhánh 1', emit: 'pc4', n: 10, sp: 0.5, feedLen: 1, micro: 0.5, need: 1 }],
+  zones: [{ id: 1, name: 'Khu 1', timer: 'digi', starts: '06:00' }] });
+const TEMPLATES = [
+  { k: 'balRail', g: 'bal', name: 'Ban công chậu sàn + chậu treo', desc: 'Bơm màng 12V hút từ xô 30 L, nhỏ giọt bù áp cho chậu sàn, béc cắm mũi tên cho chậu treo lan can.', tags: ['Bơm 12V', 'Nhỏ giọt 2 L/h', 'Ống 16 + 4 mm'], make: () => S({
     src: { kind: 'pump', pump: 'dia60', lift: 0.3, tankL: 30 },
     main: { pipe: 'pe16', len: 3, dz: 0.5 }, eq: { filter: true, prv: 1.5 },
     branches: [
-      { name: 'Chậu dưới sàn', emit: 'pc2', n: 16, sp: 0.5, feedLen: 1, micro: 0.6, microDz: 0.3, need: 1 },
-      { name: 'Chậu treo lan can', emit: 'arrow', n: 8, sp: 0.6, feedLen: 1, feedDz: 1, micro: 0.4, need: 0.3 }
+      { name: 'Chậu dưới sàn', emit: 'pc2', n: 10, sp: 0.5, feedLen: 1, micro: 0.6, microDz: 0.3, need: 1 },
+      { name: 'Chậu treo lan can', emit: 'arrow', n: 6, sp: 0.6, feedLen: 1, feedDz: 1, micro: 0.4, need: 1.2 }
     ],
     zones: [{ id: 1, name: 'Ban công', timer: 'digi', starts: '06:30, 17:30' }] }) },
-  { k: 'garden', name: 'Sân vườn, 2 khu van điện', make: () => S({
+  { k: 'balTap', g: 'bal', name: 'Ban công nước máy, timer gắn vòi', desc: 'Không cần bơm: timer pin gắn thẳng vòi, nhỏ giọt gốc chậu và phun sương cho giỏ lan treo.', tags: ['Nước máy', 'Timer vòi', 'Phun sương'], make: () => S({
+    src: { kind: 'tap', tapBar: 3, tapLpm: 15 },
+    main: { pipe: 'pe16', len: 4, dz: 0.8 }, eq: { filter: true },
+    branches: [
+      { name: 'Chậu gốc', emit: 'pc4', n: 8, sp: 0.5, feedLen: 1, micro: 0.5, need: 1.5 },
+      { name: 'Giỏ lan treo', emit: 'mist1', n: 3, sp: 0.6, pipe: 'pe16', feedLen: 1, feedDz: 1.2, micro: 0.3, needUnit: 'none', need: '' }
+    ],
+    zones: [{ id: 1, name: 'Ban công', timer: 'tap', starts: '07:00, 17:30' }] }) },
+  { k: 'balHigh', g: 'bal', name: 'Ban công chung cư cao tầng', desc: 'Nước máy áp cao ở tầng thấp: van giảm áp về 1,5 bar, bộ điều khiển WiFi hẹn giờ từ điện thoại, bồn cây dài.', tags: ['Van giảm áp', 'WiFi', 'Bồn dài 3 m'], make: () => S({
+    src: { kind: 'tap', tapBar: 3.5, tapLpm: 20 },
+    main: { pipe: 'pe16', len: 6, dz: 0.3 }, eq: { filter: true, prv: 1.5 },
+    branches: [{ name: 'Bồn cây dài', emit: 'pc4', n: 14, sp: 0.25, feedLen: 1.5, micro: 0.3, need: 1 }],
+    zones: [{ id: 1, name: 'Ban công', timer: 'wifi', starts: '06:00, 18:00' }] }) },
+  { k: 'balVeg', g: 'bal', name: 'Ban công rau sạch thùng xốp', desc: 'Dây nhỏ giọt 16 mm đục sẵn 20 cm chạy dọc 4 thùng xốp, bơm mini từ xô, tưới 2 lần mỗi ngày.', tags: ['Dây nhỏ giọt 16', 'Bơm mini', '4 thùng xốp'], make: () => S({
+    src: { kind: 'pump', pump: 'dia36', lift: 0.3, tankL: 30 },
+    main: { pipe: 'pe16', len: 3, dz: 0.4 }, eq: { filter: true, prv: 1.5 },
+    branches: [{ name: 'Thùng xốp rau', emit: 'line16', n: 12, sp: 0.2, pipe: 'pe16', feedLen: 1, micro: 0, need: 4, needUnit: 'mm', area: 1.6 }],
+    zones: [{ id: 1, name: 'Rau', timer: 'digi', starts: '06:00, 16:30' }] }) },
+  { k: 'gLawn', g: 'garden', name: 'Sân vườn bãi cỏ, 2 khu van điện', desc: 'Bơm ly tâm 750 W, béc pop-up thu lên mặt cỏ khi không tưới, 2 van điện chia khu trước và sau.', tags: ['Pop-up', 'Bơm 750 W', '2 khu'], make: () => S({
     src: { kind: 'pump', pump: 'cen750', lift: 3 },
     main: { pipe: 'pvc34', len: 25, dz: 0 }, eq: { filter: true, valve: true },
     branches: [
-      { name: 'Bãi cỏ', zone: 1, emit: 'popup', n: 4, sp: 4, pipe: 'pvc27', feedPipe: 'pvc34', feedLen: 5, micro: 0, need: 5, needUnit: 'mm', area: 64 },
-      { name: 'Bồn hoa', zone: 2, emit: 'spray', n: 15, sp: 1, feedPipe: 'pe20', feedLen: 8, micro: 0.5, microDz: 0.2, need: 4, needUnit: 'mm', area: 15 },
-      { name: 'Gốc hàng rào', zone: 2, emit: 'spray', n: 12, sp: 1, feedPipe: 'pe20', feedLen: 10, micro: 0.5, microDz: 0.2, need: 4, needUnit: 'mm', area: 12 }
+      { name: 'Cỏ sân trước', zone: 1, emit: 'popup', n: 4, sp: 4, pipe: 'pvc27', feedPipe: 'pvc34', feedLen: 5, micro: 0, need: 5, needUnit: 'mm', area: 64 },
+      { name: 'Cỏ sân sau', zone: 2, emit: 'popup', n: 4, sp: 4, pipe: 'pvc27', feedPipe: 'pvc34', feedLen: 14, micro: 0, need: 5, needUnit: 'mm', area: 64 }
     ],
-    zones: [{ id: 1, name: 'Khu 1', timer: 'ctrl', starts: '05:30' }, { id: 2, name: 'Khu 2', timer: 'ctrl', starts: '06:00, 16:30' }] }) },
-  { k: 'mist', name: 'Trong nhà, phun sương lan', make: () => S({
-    src: { kind: 'pump', pump: 'dia60', lift: 0.2, tankL: 20 },
-    main: { pipe: 't4', len: 3, dz: 1.5 }, eq: { filter: true },
-    branches: [{ name: 'Kệ lan', emit: 'mist1', n: 6, sp: 0.4, pipe: 't4', feedPipe: 't4', feedLen: 0, micro: 0, needUnit: 'none', need: '' }],
-    zones: [{ id: 1, name: 'Phun sương', timer: 'cyc', on: 15, off: 20, from: '08:00', to: '17:00' }] }) },
-  { k: 'tap', name: 'Nước máy + timer vòi', make: () => S({
-    src: { kind: 'tap', tapBar: 2, tapLpm: 15 },
-    main: { pipe: 'pe16', len: 8, dz: 0 }, eq: { filter: true },
+    zones: [{ id: 1, name: 'Sân trước', timer: 'ctrl', starts: '05:30' }, { id: 2, name: 'Sân sau', timer: 'ctrl', starts: '06:00' }] }) },
+  { k: 'gFlower', g: 'garden', name: 'Vườn hoa + bụi hàng rào', desc: 'Béc phun mưa mini cho bồn hoa, nhỏ giọt từng gốc bụi hàng rào; dùng nước máy, chia 2 khu.', tags: ['Phun mưa', 'Nhỏ giọt gốc', 'Nước máy'], make: () => S({
+    src: { kind: 'tap', tapBar: 2.5, tapLpm: 20 },
+    main: { pipe: 'pe20', len: 12, dz: 0 }, eq: { filter: true, valve: true },
     branches: [
-      { name: 'Chậu sân trước', emit: 'pc4', n: 20, sp: 0.5, feedLen: 1, micro: 0.5, need: 1 },
-      { name: 'Thùng xốp rau', emit: 'line16', n: 24, sp: 0.2, feedLen: 3, micro: 0, need: 4, needUnit: 'mm', area: 2.4 }
+      { name: 'Bồn hoa', zone: 1, emit: 'spray', n: 8, sp: 1.2, feedPipe: 'pe20', feedLen: 4, micro: 0.5, microDz: 0.3, need: 4, needUnit: 'mm', area: 10 },
+      { name: 'Gốc hàng rào', zone: 2, emit: 'pc8', n: 12, sp: 0.8, feedPipe: 'pe20', feedLen: 8, micro: 0.4, need: 3 }
     ],
-    zones: [{ id: 1, name: 'Sân trước', timer: 'tap', starts: '06:00' }] }) }
+    zones: [{ id: 1, name: 'Bồn hoa', timer: 'ctrl', starts: '06:00' }, { id: 2, name: 'Hàng rào', timer: 'ctrl', starts: '06:20' }] }) },
+  { k: 'gFruit', g: 'garden', name: 'Vườn cây ăn trái, bơm giếng', desc: 'Bơm hỏa tiễn thả giếng 12 m, van giảm áp 2 bar, béc sủi gốc tạo vũng thấm quanh gốc cây; ống PE 25 chạy dọc hàng cây.', tags: ['Bơm giếng', 'Sủi gốc', 'Ống 25 mm'], make: () => S({
+    src: { kind: 'pump', pump: 'well370', lift: -12 },
+    main: { pipe: 'pe25', len: 20, dz: 12 }, eq: { filter: true, check: true, prv: 2 },
+    branches: [{ name: 'Hàng cây', emit: 'bubbler', n: 16, sp: 4, pipe: 'pe25', feedPipe: 'pe25', feedLen: 5, micro: 0.5, need: 20 }],
+    zones: [{ id: 1, name: 'Vườn cây', timer: 'ctrl', starts: '05:30' }] }) },
+  { k: 'gRoof', g: 'garden', name: 'Vườn sân thượng, bơm dưới nhà', desc: 'Bơm màng 100 W đặt tầng trệt hút từ bồn, đẩy lên sân thượng cao 9 m: dây nhỏ giọt cho luống rau, béc 8 L/h cho chậu lớn.', tags: ['Đẩy cao 9 m', 'Luống rau', 'Chậu lớn'], make: () => S({
+    src: { kind: 'pump', pump: 'dia100', lift: 0.5, tankL: 200 },
+    main: { pipe: 'pe20', len: 18, dz: 9 }, eq: { filter: true, check: true, prv: 1.8 },
+    branches: [
+      { name: 'Luống rau', emit: 'line16', n: 40, sp: 0.3, pipe: 'pe16', feedLen: 2, micro: 0, need: 5, needUnit: 'mm', area: 12 },
+      { name: 'Chậu cây lớn', emit: 'pc8', n: 8, sp: 0.8, feedLen: 4, micro: 1, microDz: 0.4, need: 6 }
+    ],
+    zones: [{ id: 1, name: 'Sân thượng', timer: 'digi', starts: '06:00, 17:00' }] }) }
 ];
 
 let state, out = null, selZone = 0, curPreset = '';
 const undo = [];
 let last = '';
 const openBr = new Set();
-try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.branches) && Array.isArray(s.zones)) { state = s; curPreset = s._preset || ''; } } catch (e) {}
-if (!state) { state = PRESETS[0].make(); curPreset = PRESETS[0].k; }
+// Mỗi lần mở app: bắt đầu lại từ đầu (không nạp cấu hình cũ); dự án đã lưu vẫn mở được qua mục Dự án.
+state = BLANK(); state._preset = ''; curPreset = '';
 if (state.branches[0]) openBr.add(state.branches[0].id);
 last = JSON.stringify(state);
 
@@ -188,7 +210,9 @@ document.addEventListener('click', e => {
   if (a === 'addZone') { const id = Math.max(0, ...state.zones.map(z => +z.id || 0)) + 1; state.zones.push(Z({ id, name: 'Khu ' + id, timer: state.zones[0].timer === 'cyc' ? 'digi' : state.zones[0].timer, starts: '07:00' })); changed(true); }
   if (a === 'delZone' && state.zones.length > 1) { const z = state.zones.splice(i, 1)[0]; state.branches.forEach(b => { if (String(b.zone) === String(z.id)) b.zone = state.zones[0].id; }); selZone = 0; changed(true); }
   if (a === 'zone') { selZone = i; drawHero(); drawChart(); drawBudget(); }
-  if (a === 'preset') { const p = PRESETS.find(p => p.k === t.dataset.k); if (p) { state = p.make(); state._preset = p.k; curPreset = p.k; selZone = 0; openBr.clear(); openBr.add(state.branches[0].id); markPresets(); changed(true); } }
+  if (a === 'preset') { const p = TEMPLATES.find(p => p.k === t.dataset.k); if (p) { state = p.make(); state._preset = p.k; curPreset = p.k; selZone = 0; openBr.clear(); openBr.add(state.branches[0].id); markPresets(); changed(true); toast('Đã nạp mẫu: ' + p.name); } }
+  if (a === 'fresh') { state = BLANK(); state._preset = ''; curPreset = ''; selZone = 0; openBr.clear(); openBr.add(state.branches[0].id); markPresets(); changed(true); toast('Bắt đầu thiết kế mới'); }
+  if (a === 'tplg') { tplG = t.dataset.g; markPresets(); }
   if (a === 'usePump') { state.src.kind = 'pump'; state.src.pump = t.dataset.k; curPreset = ''; state._preset = ''; markPresets(); changed(true); toast('Đã đổi sang ' + M.PUMPS[t.dataset.k].name); }
 });
 document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.rw.pick'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
@@ -210,7 +234,16 @@ $('#impGo').addEventListener('click', () => {
 });
 let tToast = 0;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tToast); tToast = setTimeout(() => t.classList.remove('on'), 2200); }
-function markPresets() { $('#presets').innerHTML = '<span style="align-self:center;color:#b6d3ea;font-size:14px;flex:none">Mẫu:</span>' + PRESETS.map(p => `<button type="button" data-act="preset" data-k="${p.k}" aria-pressed="${p.k === curPreset}">${esc(p.name)}</button>`).join(''); }
+let tplG = 'all';
+const ART = k => (window.TuoiArt ? window.TuoiArt.scene(k) : '');
+function markPresets() {
+  const el = $('#presets'); if (!el) return;
+  const G = [['all', 'Tất cả'], ['bal', 'Ban công'], ['garden', 'Sân vườn']];
+  const list = TEMPLATES.filter(p => tplG === 'all' || p.g === tplG);
+  el.innerHTML = `<div class="tplhead"><div class="seg" role="group" aria-label="Lọc mẫu">${G.map(([k, t]) => `<button type="button" data-act="tplg" data-g="${k}" aria-pressed="${k === tplG}">${t}</button>`).join('')}</div><span class="tplnote">Chọn một mẫu lắp đặt để nạp sẵn thiết bị, hoặc bắt đầu trống rồi tự thêm nhánh.</span></div>
+  <div class="tplgrid"><button type="button" class="tpl fresh" data-act="fresh" aria-pressed="${!curPreset}"><span class="art">${ART('blank')}</span><span class="tt"><i class="kind">Mới</i><b>Bắt đầu từ đầu</b><small>Nước máy, 1 nhánh trống — tự nhập theo công trình thực tế.</small></span></button>
+  ${list.map(p => `<button type="button" class="tpl ${p.g}" data-act="preset" data-k="${p.k}" aria-pressed="${p.k === curPreset}"><span class="art">${ART(p.k)}</span><span class="tt"><i class="kind">${p.g === 'bal' ? 'Ban công' : 'Sân vườn'}</i><b>${esc(p.name)}</b><small>${esc(p.desc)}</small><span class="tags">${p.tags.map(x => `<em>${esc(x)}</em>`).join('')}</span></span></button>`).join('')}</div>`;
+}
 
 /* ---------- Tính và hiển thị ---------- */
 function calc() {
